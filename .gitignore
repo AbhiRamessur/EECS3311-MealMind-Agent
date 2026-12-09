@@ -31,3 +31,12 @@ config.local.json
 
 # Local MealMind data (pantry etc.)
 data/
+
+# KUMA raw run output (unredacted). Copy redacted files to Stage3/evidence/runs/ instead.
+results/
+.kuma/
+# KUMA template: Python virtual environment and the copied agent jar
+.venv/
+my-agent.jar
+# Python bytecode from tools/
+__pycache__/

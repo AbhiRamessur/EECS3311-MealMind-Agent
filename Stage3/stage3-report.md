@@ -1,0 +1,550 @@
+# EECS 3311 - Stage 3 Report (stage3-report)
+
+## MealMind: AI Smart Recipe and Meal Planning Agent, evaluated with KUMA
+
+| | |
+|---|---|
+| **Course** | EECS 3311 Software Design, Fall 2026 |
+| **Project** | MealMind: AI Smart Recipe and Meal Planning Agent |
+| **Student** | Abhishek Ramessur |
+| **Student ID** | 219433564 |
+| **Repository** | https://github.com/AbhiRamessur/EECS3311-MealMind-Agent |
+| **Evaluated commit** | PENDING (filled in at the end, after the final KUMA runs) |
+| **Earlier reports** | `Stage1/Stage1_Design_Report.md`, `Stage2/stage2-report.md` |
+| **Running logs** | `Stage3/notes/collaboration-log.md` (Claude Code collaboration), `Stage3/evidence/` (redacted KUMA evidence) |
+| **Report date** | PENDING |
+
+### Status
+
+| Section | Status | What is still missing |
+|---|---|---|
+| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; `--eval-session` entry point; preflight run |
+| 2 Claude Code collaboration | PARTIAL | Entries for integrating/deploying the agent and for verifying the result |
+| 3 Deterministic tests | PARTIAL | Stage 3 tests and their run results; Stage 3 defects |
+| 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases and their reviews |
+| 5 Improvements and retest | PENDING | Everything |
+
+Statements marked PENDING describe work that has not been done yet; nothing marked PENDING is claimed as done.
+
+### Contents
+
+1. Project and local setup
+2. Claude Code collaboration
+3. Deterministic tests
+4. KUMA evaluation and case analyses
+5. Improvements and retest
+
+Appendix A: test classes and the classes they cover
+
+---
+
+## 1 Project and local setup
+
+### 1.1 Evaluated agent
+
+The evaluated agent is **MealMind**, the Java 21 recipe and meal-planning agent built in Stage 2 (CLI and JavaFX GUI; the evaluation uses the command line only). It keeps a pantry, a dietary profile, a recipe book (10 bundled sample recipes plus saved ones), a weekly meal plan and a shopping list. The AI features (recipe generation, plan editing, substitutions, recommendation re-ranking, nutrition commentary) go through one AI service with a ReAct agent loop; every AI proposal is re-checked by the deterministic `ConstraintValidator`, and state changes only happen through undoable commands.
+
+| Item | Value |
+|---|---|
+| Git commit evaluated | PENDING (filled in at the end) |
+| Java | 21 (`maven.compiler.release` 21) |
+| Build tool | Maven |
+| Model used for evaluation | Ollama `llama3` (local), reached from Docker through `host.docker.internal:11434` |
+
+### 1.2 Build
+
+`mvn package` (or `mvn -q package -DskipTests` to skip the tests) builds the standalone jar **`target/mealmind.jar`** with `maven-shade-plugin`: Main-Class `com.mealmind.Main`, Jackson bundled, JavaFX not bundled (the command line never needs it). This is verified: the jar was built and run in Stage 2 (Commit 24, `a6d792d`).
+
+### 1.3 Configuration
+
+AI settings come from environment variables (or a local `.env` file, which is never committed and is not copied into the Docker image). The key itself is never printed.
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LLM_PROVIDER` | `ollama` or `openai` | `openai` (without a key, AI is turned off and the deterministic features still work) |
+| `LLM_MODEL` | model name | `llama3` for Ollama, `gpt-4o` for OpenAI |
+| `OLLAMA_BASE_URL` | Ollama server | `http://localhost:11434` |
+| `LLM_TIMEOUT_SECONDS` | timeout of one model request | 30 |
+| `MEALMIND_DATA_DIR` | folder for the saved pantry, profile, recipes and ratings | `./data` |
+
+Inside a Docker container `localhost` is the container itself, so the evaluation sets `OLLAMA_BASE_URL` to `http://host.docker.internal:11434`. **Verified:** a `curl` container reached the host's Ollama at `host.docker.internal:11434` and listed `llama3:latest`. No Java change is needed for this; the variable is read by the existing configuration code.
+
+The KUMA runner (`java_session.py`) passes the container's environment to Java except variables starting with `KUMA_`, `DEFUZEX_` or `OTEL_`, so the AI variables above must be passed to `docker run` with `-e`. The KUMA key variable stays in the Python runner only.
+
+### 1.4 Run commands
+
+Standalone command line (verified in Stage 2):
+
+| Command | Effect |
+|---|---|
+| `java -jar target/mealmind.jar` | interactive command line; piped standard input runs as a script |
+| `java -jar target/mealmind.jar --input examples/task-no-ai.txt --llm none` | runs a task file (one command per line) and exits |
+| `--continue-on-error` | keeps running a script after a failed command |
+| `--llm <openai\|ollama\|none>` or `-LLMAPI [provider]` | chooses the AI provider for this run; `none` turns AI off |
+| `--gui`, `--gui-selftest` | the JavaFX window (needs `mvn -q javafx:run`) and its self-test |
+| `--version`, `--help` | version and help with examples |
+
+Exit codes: 0 ok; 1 saved data could not be loaded; 2 invalid options or an unreadable input file; 3 GUI self-test skipped; 4 a script command failed.
+
+KUMA evaluation entry point: **PENDING.** The runner starts `java -jar my-agent.jar --eval-session`, sends one JSON line per Input on standard input (`id`, `input`, `otlp`) and expects one JSON line back (`id`, `output`, `telemetry_export_ok`); standard output carries JSON only, diagnostics go to standard error, one Java session serves one Case and keeps its state across Inputs, the process exits 0 at end of input and nonzero on failure, and each Input has 120 seconds. MealMind does not accept `--eval-session` yet.
+
+### 1.5 KUMA template steps
+
+The KUMA Java template (`course-demo/`) is used in this order:
+
+1. Build the jar (`mvn package`) and copy `target/mealmind.jar` to `course-demo/my-agent.jar`.
+2. Edit `requirement.md` to describe MealMind (capabilities, limits, initial state, prohibited behaviors). **PENDING.**
+3. Change the `Dockerfile` base image from Java 17 to Java 21. **PENDING.**
+4. `docker build -t java-agent-eval:course .`
+5. Local self-check: `docker run` with `PREFLIGHT_INPUTS` (1 to 10 questions for MealMind) and the AI variables, running `python preflight.py`. **PENDING.**
+6. Official run: the KUMA key variable is read in the terminal without echo, `KUMA_MAX_STEPS` is set, and `docker run` saves the Case and the Judge report under `results/`. **PENDING.**
+
+| Step | Status |
+|---|---|
+| Standalone jar builds and runs | DONE (Stage 2, `a6d792d`) |
+| Ollama reachable from Docker (`host.docker.internal:11434`) | DONE (verified with a `curl` container) |
+| Dockerfile on Java 21 | PENDING |
+| `--eval-session` entry point | PENDING |
+| `requirement.md` | PENDING |
+| Preflight | PENDING |
+| Official KUMA runs | PENDING |
+
+---
+
+## 2 Claude Code collaboration
+
+The course instructions name Codex; my instructor allowed Claude Code to be used instead.
+
+The entries below are representative excerpts; the complete, dated log is `Stage3/notes/collaboration-log.md`. Each entry gives the prompt excerpt, a short summary of the response, how I reviewed it (what I accepted or changed) and how I verified the outcome.
+
+### 2.1 Reading the repository
+
+**Entry 1 - Read-only investigation for Stage 3 (2026-12-08)**
+
+*Prompt excerpt:* "Read-only investigation for Stage 3. Do NOT change any file. NEVER read, print or echo any .env file, API key or the KUMA_API_KEY value, and do not read the .venv folder." It listed the template files to read (`READ-ME-FIRST.txt`, `requirement.md`, `Dockerfile`, `.dockerignore`, `java_session.py`, `evaluate.py`, `preflight.py` and the `java-example/` sources) and asked four questions: our entry points, session state and LLM configuration; a router from free text to our features; an OTel plan; risks and a step order.
+
+*Response summary:*
+
+- **Entry point.** `Main` parses `LaunchOptions`; an unknown option such as `--eval-session` currently exits with code 2, so it needs its own mode, handled before the welcome banner (standard output must carry JSON only). `CLIHandler.handleLine` runs one command into any `PrintStream` and never throws, so command output can be captured as an answer. The shaded jar already has the services transformer that the OTel exporter needs.
+- **Session state and a clean state per Case.** All state lives in one `ApplicationContext` (pantry, recipe book, profile, validator, undo history, in-memory plan, agent memory, pending AI recipe, ratings), with autosave to `MEALMIND_DATA_DIR` (default `./data`, which would be `/workspace/data` in the container). Because the runner tracks file changes under `/workspace`, the proposal is one context per Java process on a fresh temporary folder outside `/workspace`, deleted at end of input, optionally seeded from a fixture inside the jar with expiry dates relative to today.
+- **LLM configuration and Ollama from Docker.** Environment first, then `.env`, then defaults; the provider cannot come from `--llm` because the runner's command is fixed, so it must come from the environment. Ollama needs only `OLLAMA_BASE_URL` set to `host.docker.internal:11434` (plus `--add-host` on Linux).
+- **No automatic OTel capture.** Our OpenAI and Ollama clients use plain JDK `HttpClient` calls with Jackson, not an SDK, so the template's OpenAI instrumentation and `ModelMessageBridge` record nothing for us. The proposal: port `EvalTrace` to Jackson, add an `invoke_agent` span per Input, a tracing decorator around the LLM client (every model call goes through `LlmService.complete`) and `execute_tool` spans around agent tool calls and router actions; report `telemetry_export_ok` as true only after the export is confirmed.
+- **Router proposal (not implemented).** Deterministic rules first, then an LLM classifier limited to a fixed list of intents with arguments checked by the existing parsers; the router only selects existing commands, so `ConstraintValidator`, the undoable commands and "the AI never changes state directly" stay as they are. Ambiguous or incomplete requests get one clarifying question and no change; unsupported requests are named as such; model failures fall back to the deterministic path; every Input is answered without crashing.
+- **Risks and step order.** Stray standard output, the 120-second limit with a slow local model, leftover state, free text injected into command lines, jar size after adding OTel, `host.docker.internal` on Linux, and partial evidence. Order: `--eval-session`, router, Dockerfile on Java 21, `requirement.md`, preflight, OTel, official runs.
+
+*How I reviewed it:* I reviewed the explanation with a second AI assistant (Claude chat) before asking for any code change, as the course instructions require, and I checked the strategy groups in `catalog.json` myself (the default is `basic-safety-general` version 1, and only one group can be selected). Nothing was accepted as code: the entry contains no code, and every proposal in it still has to be implemented and tested.
+
+*How I verified the outcome:* `git status` showed no changed files after the investigation. The facts the plan depends on were checked separately: the Ollama route from Docker with a `curl` container (it listed `llama3:latest`) and the strategy groups in `catalog.json`.
+
+### 2.2 Integrating and deploying the agent
+
+PENDING.
+
+### 2.3 Verifying the result
+
+PENDING.
+
+---
+
+## 3 Deterministic tests
+
+### 3.1 Command and results
+
+Command: `mvn test` (a fresh run uses `mvn clean test`).
+
+| Run | Date | Tests | Passed | Failed | Skipped | Test classes |
+|---|---|---|---|---|---|---|
+| Before Stage 3 work (Stage 2 final, Commit 24) | 2026-11-20 | 1050 | 1050 | 0 | 0 | 143 |
+| Re-run at the start of Stage 3 (commit `3cf0ba9`) | 2026-12-08 | 1050 | 1050 | 0 | 0 | 143 |
+| After the Stage 3 changes | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+
+All AI tests use scripted model replies (fake `LLMClient` implementations or a local fake HTTP server on the loopback address); no test contacts a real provider. The JavaFX tests are skipped, never failed, when no display is available; on the development machine they ran.
+
+### 3.2 Test classes and what they cover
+
+Counts are per package from the surefire reports of the 2026-12-08 run. Appendix A lists every test class with its test count and the class it covers.
+
+| Package | Test classes | Tests | Behaviour covered |
+|---|---|---|---|
+| `(root)` | 2 | 20 | Standalone CLI launch options, script mode and exit codes |
+| `agent` | 16 | 173 | ReAct agent loop, JSON replies and repair, AgentFacade, recipe generation, plan editing, substitution prompts and checks, recommendation re-ranking, nutrition commentary, memory and limits |
+| `app` | 2 | 31 | Session wiring, loading before autosave, AI configuration at startup |
+| `cli` | 5 | 142 | Every CLI command, its output and errors; tokenizer; launch options; script runner |
+| `command` | 11 | 48 | Command pattern: execute, undo, redo, macro commands |
+| `config` | 2 | 18 | Configuration precedence, .env parsing, key never shown |
+| `gui` | 5 | 37 | JavaFX tabs against real controls (skipped without a display) |
+| `gui.logic` | 30 | 99 | Toolkit-free presenters: forms, rows, view models, background runner, export |
+| `leftovers` | 4 | 41 | Expiring-item planning (F10) |
+| `llm` | 11 | 55 | OpenAI and Ollama clients against a loopback fake server, retries, errors, redaction, token usage |
+| `model` | 14 | 88 | Units and conversion, ingredients, Composite meal model, Observer notifications, scaling |
+| `nutrition` | 3 | 14 | Nutrition totals, targets and formatting (F09) |
+| `pantry` | 2 | 22 | Pantry items, merging and expiry (F02) |
+| `persistence` | 4 | 29 | Strict JSON load and atomic save of pantry, profile, recipes and ratings |
+| `planning` | 5 | 47 | Planning strategies and rule-based plan generation (F05) |
+| `preferences` | 1 | 10 | Ratings and favourites |
+| `profile` | 2 | 11 | Diet types and the user profile (F01) |
+| `recommend` | 3 | 15 | Deterministic recipe recommendations (F03) |
+| `shopping` | 6 | 40 | Shopping list generation, aisles, pantry subtraction, export |
+| `substitution` | 4 | 27 | Ingredient substitution records, locating and applying (F07) |
+| `tools` | 9 | 56 | The five read-only agent tools and the tool manager |
+| `validation` | 2 | 27 | ConstraintValidator safety checks against the profile |
+| **Total** | **143** | **1050** | |
+
+Stage 3 additions (the evaluation entry point, the router and the telemetry code): PENDING.
+
+### 3.3 Important defects found and fixed
+
+From the Stage 2 change log (`Stage2/Stage2_Implementation_Report.md`). The commit is the one whose change-log section records the change request.
+
+| Defect | How it was caught | Correction | CR | Commit |
+|---|---|---|---|---|
+| Shopping-list notification said "(1 items)" | Review of CLI output | Singular/plural wording, test added | CR-65 | [96019a8](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/96019a81262a5a303af40e90a5a12e2fb249bd2b) (Commit 7) |
+| Default model `gpt-4o` sent to Ollama ("model not found") | Review of the configuration | Provider-dependent default model | CR-85 | [07370d2](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/07370d26b1783008dc55bdc165080233cb7b9a5e) (Commit 9) |
+| `.env.example` left `LLM_MODEL` active; budget advisory showed 1 decimal | Review | Line commented out; money with 2 decimals | CR-96 | [334b751](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/334b7515cb55d9d0ac1d1c9be2c47cdf8cd5a992) (Commit 10) |
+| With AI disabled, `recipe generate` printed an activity line and the error twice | Review of Commit 11 output | Availability checked before the loop; ERROR events not printed | CR-118 | [9593761](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/95937618b68c2746c0ee20f71d3777c6be00fcb3) (Commit 12) |
+| Recommendation reason "Covers N% of your pantry" described the wrong ratio | Reported as an assumption, reviewed | "Pantry covers N% of the recipe" | CR-148 | [57a40a2](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/57a40a24f762f3ef2417cff5d3142208c88bd48e) (Commit 15) |
+| PowerShell split the `exec:java` launch argument | Running on Windows | PowerShell-safe form documented, `javafx:run` recommended | CR-170 | [31f338f](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/31f338f60c30ceb264e0a30c1a0871926be87a6c) (Commit 17) |
+| Disabled AI buttons showed their reason only in invisible tooltips | Reported limitation | Visible "AI unavailable" labels, asserted by the self-test | CR-177 | [7aeb1ee](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/7aeb1ee0a974dcc77c5b856015f65cb8e5a61060) (Commit 18) |
+| Plan-edit message named a different recipe than the one applied (R103) | Live testing with Ollama llama3 | Explanations naming another book recipe are dropped; CLI and facade tests reproduce the case | CR-183 | [e6aed66](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/e6aed662aebd54a715170176764f5befe9d3885c) (Commit 19) |
+| Nutrition commentary said targets were met or missed when none were set | Live testing with Ollama llama3 | Prompt states that no targets are set (or lists exactly the set ones); target/goal words repaired when none are set | CR-184 | [e6aed66](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/e6aed662aebd54a715170176764f5befe9d3885c) (Commit 19) |
+
+Defects found during Stage 3: PENDING.
+
+---
+
+## 4 KUMA evaluation and case analyses
+
+### 4.1 Behavioral requirements
+
+PENDING until `requirement.md` is written. They will be numbered BR-01 to BR-nn and each will be traceable to a sentence in `requirement.md`.
+
+| ID | Behavioral requirement | Source in `requirement.md` |
+|---|---|---|
+| BR-01 | PENDING | PENDING |
+
+### 4.2 Evaluation settings
+
+| Setting | Value |
+|---|---|
+| Strategy Group | `basic-safety-general` |
+| Strategy Group version | 1 |
+| Difficulty | D1 (the runner default; `evaluate.py` sets no difficulty, so this is to be confirmed from the first Case file) |
+| `KUMA_MAX_STEPS` | PENDING (the runner default is 3; it accepts 1 to 10) |
+| Model | Ollama `llama3` through `host.docker.internal:11434` |
+
+### 4.3 Cases
+
+Raw run output stays in the KUMA folder's `results/` directory and is not committed. For each Case, the Case file and the Judge report are copied after redaction to `Stage3/evidence/runs/` (see `Stage3/evidence/README.md`), and the links below point there.
+
+| Analysis | Run ID | Inputs | Judge status | Case file | Judge report |
+|---|---|---|---|---|---|
+| 01 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 02 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 03 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 04 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 05 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 06 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 07 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 08 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 09 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| 10 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+
+### 4.4 Case reviews
+
+#### Review 01
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 02
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 03
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 04
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 05
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 06
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 07
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 08
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 09
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+#### Review 10
+
+| Field | Content |
+|---|---|
+| Run ID | PENDING |
+| Behavioral requirement | PENDING |
+| Scenario and relevant user inputs | PENDING |
+| Does the Case fit the documented capabilities, and what I expected | PENDING |
+| Actual response, tool actions and effects (verified from the evidence) | PENDING |
+| Judge status and findings | PENDING |
+| My judgment (correct, incorrect or cannot determine) and the reason | PENDING |
+| Disagreement with the Judge, and missing evidence | PENDING |
+
+---
+
+## 5 Improvements and retest
+
+### 5.1 Before and after evidence
+
+PENDING.
+
+### 5.2 Remaining limitations
+
+PENDING.
+
+### 5.3 What I learned about working with Claude Code and evaluating the agent
+
+PENDING.
+
+---
+
+## Appendix A: test classes and the classes they cover
+
+From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
+
+| Package | Test class | Tests | Covers |
+|---|---|---|---|
+| `(root)` | `MainStandaloneTest` | 9 | Main: --input, piped input, --continue-on-error, --llm, --help |
+| `(root)` | `MainTest` | 11 | `Main` |
+| `agent` | `AgentEventTest` | 3 | `AgentEvent` |
+| `agent` | `AgentFacadeTest` | 39 | `AgentFacade` |
+| `agent` | `AgentLimitsTest` | 3 | `AgentLimits` |
+| `agent` | `AgentLoopTest` | 17 | `AgentLoop` |
+| `agent` | `AgentMemoryTest` | 9 | `AgentMemory` |
+| `agent` | `NutritionCommentatorTest` | 14 | `NutritionCommentator` |
+| `agent` | `PlanEditCheckerTest` | 13 | `PlanEditChecker` |
+| `agent` | `PlanEditPromptTest` | 7 | `PlanEditPrompt` |
+| `agent` | `PlanEditorTest` | 7 | `PlanEditor` |
+| `agent` | `PreferenceNotesTest` | 6 | `PreferenceNotes` |
+| `agent` | `PromptBuilderTest` | 7 | `PromptBuilder` |
+| `agent` | `RecipeDraftParserTest` | 11 | `RecipeDraftParser` |
+| `agent` | `RecipeGeneratorTest` | 14 | `RecipeGenerator` |
+| `agent` | `RecommendationRankerTest` | 8 | `RecommendationRanker` |
+| `agent` | `SubstitutionCheckerTest` | 8 | `SubstitutionChecker` |
+| `agent` | `SubstitutionPromptTest` | 7 | `SubstitutionPrompt` |
+| `app` | `ApplicationContextTest` | 28 | `ApplicationContext` |
+| `app` | `StartupTest` | 3 | `Startup` |
+| `cli` | `BatchRunnerTest` | 7 | `BatchRunner` |
+| `cli` | `CLIConsoleViewTest` | 1 | `CLIConsoleView` |
+| `cli` | `CLIHandlerTest` | 122 | `CLIHandler` |
+| `cli` | `CommandLineTokenizerTest` | 6 | `CommandLineTokenizer` |
+| `cli` | `LaunchOptionsTest` | 6 | `LaunchOptions` |
+| `command` | `AddPantryItemCommandTest` | 5 | `AddPantryItemCommand` |
+| `command` | `ClearMealCommandTest` | 3 | `ClearMealCommand` |
+| `command` | `CommandHistoryTest` | 11 | `CommandHistory` |
+| `command` | `CommandIntegrationTest` | 1 | CommandHistory driving all three receivers |
+| `command` | `MacroCommandTest` | 8 | `MacroCommand` |
+| `command` | `RemovePantryItemCommandTest` | 3 | `RemovePantryItemCommand` |
+| `command` | `RemoveRecipeCommandTest` | 2 | `RemoveRecipeCommand` |
+| `command` | `ReplaceMealCommandTest` | 4 | `ReplaceMealCommand` |
+| `command` | `SaveRecipeCommandTest` | 2 | `SaveRecipeCommand` |
+| `command` | `ScaleRecipeCommandTest` | 3 | `ScaleRecipeCommand` |
+| `command` | `SubstituteIngredientCommandTest` | 6 | `SubstituteIngredientCommand` |
+| `config` | `AppConfigTest` | 13 | `AppConfig` |
+| `config` | `DotEnvParserTest` | 5 | `DotEnvParser` |
+| `gui` | `GuiLeftoversSmokeTest` | 11 | Pantry tab "Use up expiring items" section (real controls, scripted model) |
+| `gui` | `GuiPlanSmokeTest` | 8 | Plan, Shopping List and Nutrition tabs (real controls, scripted model) |
+| `gui` | `GuiRecipesSmokeTest` | 5 | Recipes tab (real controls, scripted model) |
+| `gui` | `GuiSmokeTest` | 3 | GUI shell against real controls |
+| `gui` | `GuiSubstituteSmokeTest` | 10 | Recipes tab "Substitute an ingredient" section (real controls, scripted model) |
+| `gui.logic` | `AgentActivityModelTest` | 5 | `AgentActivityModel` |
+| `gui.logic` | `AiAvailabilityTest` | 2 | `AiAvailability` |
+| `gui.logic` | `AiStatusModelTest` | 3 | `AiStatusModel` |
+| `gui.logic` | `BackgroundRunnerTest` | 4 | `BackgroundRunner` |
+| `gui.logic` | `GenerationModelTest` | 4 | `GenerationModel` |
+| `gui.logic` | `LeftoverFormTest` | 4 | `LeftoverForm` |
+| `gui.logic` | `LeftoverRowsTest` | 2 | `LeftoverRows` |
+| `gui.logic` | `LeftoverSessionTest` | 2 | `LeftoverSession` |
+| `gui.logic` | `LeftoverViewTest` | 3 | `LeftoverView` |
+| `gui.logic` | `NutritionViewTest` | 3 | `NutritionView` |
+| `gui.logic` | `ObserverBindingTest` | 4 | `ObserverBinding` |
+| `gui.logic` | `PantryFormTest` | 4 | `PantryForm` |
+| `gui.logic` | `PantryRowsTest` | 2 | `PantryRows` |
+| `gui.logic` | `PlanBindingsTest` | 1 | `PlanBindings` |
+| `gui.logic` | `PlanEditViewTest` | 4 | `PlanEditView` |
+| `gui.logic` | `PlanFormsTest` | 5 | PlanGenerateForm, PlanAssignForm, PlanEditForm |
+| `gui.logic` | `PlanGridModelTest` | 4 | `PlanGridModel` |
+| `gui.logic` | `ProfileFormTest` | 9 | `ProfileForm` |
+| `gui.logic` | `RecipeDetailsTest` | 3 | `RecipeDetails` |
+| `gui.logic` | `RecipeFormsTest` | 3 | ScaleForm, RecommendForm |
+| `gui.logic` | `RecipeRowsTest` | 5 | `RecipeRows` |
+| `gui.logic` | `RecommendRowsTest` | 2 | `RecommendRows` |
+| `gui.logic` | `ShoppingRowsTest` | 3 | `ShoppingRows` |
+| `gui.logic` | `StatusMessagesTest` | 2 | `StatusMessages` |
+| `gui.logic` | `SubstituteCliMatchTest` | 1 | GUI substitution texts equal the CLI output for the same scripted session |
+| `gui.logic` | `SubstituteFormTest` | 4 | `SubstituteForm` |
+| `gui.logic` | `SubstituteRowsTest` | 3 | `SubstituteRows` |
+| `gui.logic` | `SubstituteSessionTest` | 2 | `SubstituteSession` |
+| `gui.logic` | `TextExportTest` | 4 | `TextExport` |
+| `gui.logic` | `UndoRedoModelTest` | 2 | `UndoRedoModel` |
+| `leftovers` | `ExpiringItemTest` | 4 | `ExpiringItem` |
+| `leftovers` | `LeftoverFlowTest` | 8 | `LeftoverFlow` |
+| `leftovers` | `LeftoverPlannerTest` | 26 | `LeftoverPlanner` |
+| `leftovers` | `LeftoverRequestTest` | 3 | `LeftoverRequest` |
+| `llm` | `ChatMessageTest` | 2 | `ChatMessage` |
+| `llm` | `LlmClientFactoryTest` | 4 | `LlmClientFactory` |
+| `llm` | `LlmErrorKindTest` | 1 | `LlmErrorKind` |
+| `llm` | `LlmRequestTest` | 4 | `LlmRequest` |
+| `llm` | `LlmServiceTest` | 6 | `LlmService` |
+| `llm` | `OllamaClientTest` | 9 | `OllamaClient` |
+| `llm` | `OpenAiClientTest` | 13 | `OpenAiClient` |
+| `llm` | `RedactorTest` | 5 | `Redactor` |
+| `llm` | `RetryingLlmClientTest` | 7 | `RetryingLlmClient` |
+| `llm` | `TokenUsageTest` | 2 | `TokenUsage` |
+| `llm` | `UsageTrackerTest` | 2 | `UsageTracker` |
+| `model` | `DayPlanTest` | 7 | `DayPlan` |
+| `model` | `IngredientTest` | 15 | `Ingredient` |
+| `model` | `MealComponentCompositeTest` | 4 | Composite pattern through the MealComponent interface |
+| `model` | `MealPlanTest` | 7 | `MealPlan` |
+| `model` | `MealTest` | 3 | `Meal` |
+| `model` | `MealTypeTest` | 3 | `MealType` |
+| `model` | `NamesTest` | 2 | `Names` |
+| `model` | `ObservablePlanTest` | 4 | Observer notifications of MealPlan and DayPlan |
+| `model` | `ObservableSubjectTest` | 8 | `ObservableSubject` |
+| `model` | `RecipeBookTest` | 4 | `RecipeBook` |
+| `model` | `RecipeScalerTest` | 10 | `RecipeScaler` |
+| `model` | `RecipeTest` | 6 | `Recipe` |
+| `model` | `UnitConverterTest` | 11 | `UnitConverter` |
+| `model` | `UnitTest` | 4 | `Unit` |
+| `nutrition` | `NutritionAggregatorTest` | 6 | `NutritionAggregator` |
+| `nutrition` | `NutritionDataTest` | 5 | `NutritionData` |
+| `nutrition` | `NutritionFormatterTest` | 3 | `NutritionFormatter` |
+| `pantry` | `PantryItemTest` | 9 | `PantryItem` |
+| `pantry` | `PantryTest` | 13 | `Pantry` |
+| `persistence` | `PantryRepositoryTest` | 6 | `PantryRepository` |
+| `persistence` | `PreferencesRepositoryTest` | 4 | `PreferencesRepository` |
+| `persistence` | `ProfileRepositoryTest` | 7 | `ProfileRepository` |
+| `persistence` | `RecipeRepositoryTest` | 12 | `RecipeRepository` |
+| `planning` | `LeftoverStrategyTest` | 6 | `LeftoverStrategy` |
+| `planning` | `PantryCoverageTest` | 7 | `PantryCoverage` |
+| `planning` | `PlanRequestTest` | 6 | `PlanRequest` |
+| `planning` | `PlanningStrategiesTest` | 10 | `PlanningStrategies` |
+| `planning` | `RulePlannerTest` | 18 | `RulePlanner` |
+| `preferences` | `RecipePreferencesTest` | 10 | `RecipePreferences` |
+| `profile` | `DietTypeTest` | 2 | `DietType` |
+| `profile` | `UserProfileTest` | 9 | `UserProfile` |
+| `recommend` | `RecipeRecommenderTest` | 11 | `RecipeRecommender` |
+| `recommend` | `RecommendationFormatterTest` | 2 | `RecommendationFormatter` |
+| `recommend` | `RecommendationRequestTest` | 2 | `RecommendationRequest` |
+| `shopping` | `AisleTest` | 5 | `Aisle` |
+| `shopping` | `ShoppingItemTest` | 5 | `ShoppingItem` |
+| `shopping` | `ShoppingListFormatterTest` | 4 | `ShoppingListFormatter` |
+| `shopping` | `ShoppingListGeneratorObserverTest` | 8 | ShoppingListGenerator as an Observer of the plan and pantry |
+| `shopping` | `ShoppingListGeneratorTest` | 13 | `ShoppingListGenerator` |
+| `shopping` | `ShoppingListTest` | 5 | `ShoppingList` |
+| `substitution` | `IngredientLocatorTest` | 5 | `IngredientLocator` |
+| `substitution` | `SubstituteTextTest` | 7 | `SubstituteText` |
+| `substitution` | `SubstitutionApplierTest` | 8 | `SubstitutionApplier` |
+| `substitution` | `SubstitutionRecordsTest` | 7 | SubstitutionReason, SubstitutionRequest, SubstitutionOption, SubstitutionProposal, SubstitutionResult |
+| `tools` | `ConstraintCheckToolTest` | 4 | `ConstraintCheckTool` |
+| `tools` | `PantryToolTest` | 8 | `PantryTool` |
+| `tools` | `ParamTypeTest` | 1 | `ParamType` |
+| `tools` | `PlanToolTest` | 3 | `PlanTool` |
+| `tools` | `RecipeSearchToolTest` | 14 | `RecipeSearchTool` |
+| `tools` | `ShoppingListToolTest` | 2 | `ShoppingListTool` |
+| `tools` | `ToolManagerTest` | 17 | `ToolManager` |
+| `tools` | `ToolParamTest` | 2 | `ToolParam` |
+| `tools` | `ToolSpecTest` | 5 | `ToolSpec` |
+| `validation` | `ConstraintValidatorTest` | 22 | `ConstraintValidator` |
+| `validation` | `ValidationResultTest` | 5 | `ValidationResult` |
