@@ -18,10 +18,10 @@
 
 | Section | Status | What is still missing |
 |---|---|---|
-| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; `--eval-session` entry point; preflight run |
+| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; `--eval-session` entry point; preflight run; setup screenshots |
 | 2 Claude Code collaboration | PARTIAL | Entries for integrating/deploying the agent and for verifying the result |
 | 3 Deterministic tests | PARTIAL | Stage 3 tests and their run results; Stage 3 defects |
-| 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases and their reviews |
+| 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases, their screenshots and their reviews |
 | 5 Improvements and retest | PENDING | Everything |
 
 Statements marked PENDING describe work that has not been done yet; nothing marked PENDING is claimed as done.
@@ -108,6 +108,28 @@ The KUMA Java template (`course-demo/`) is used in this order:
 | `requirement.md` | PENDING |
 | Preflight | PENDING |
 | Official KUMA runs | PENDING |
+
+### 1.6 Setup screenshots
+
+All screenshots follow the rules in Section 4.4 ("How to take safe screenshots") and `Stage3/screenshots/README.md`.
+
+<!-- How to switch a screenshot on: save the file under the name in its PENDING line. tools/build-report.py then embeds it automatically (the caption line and the PENDING line become one image with that caption) and lists every screenshot that is still pending. You may also replace the two lines by hand with ![<caption text>](screenshots/<name>.png); the build stops if a linked image file does not exist. -->
+
+*Screenshot S1: `check_kuma.py` installation check: "Local check: PASS" and "Score: 100/100".*
+
+PENDING screenshot: Stage3/screenshots/check-kuma-pass.png
+
+*Screenshot S2: `docker build -t java-agent-eval:course .` finishing successfully.*
+
+PENDING screenshot: Stage3/screenshots/docker-build.png
+
+*Screenshot S3: Preflight of MealMind: "Preflight: execution PASS", with the Ollama settings visible and no secrets.*
+
+PENDING screenshot: Stage3/screenshots/preflight-pass.png
+
+*Screenshot S4: A piped `--eval-session` run: JSON lines in, one JSON line out per Input.*
+
+PENDING screenshot: Stage3/screenshots/eval-session-transcript.png
 
 ---
 
@@ -249,7 +271,127 @@ Raw run output stays in the KUMA folder's `results/` directory and is not commit
 | 09 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 | 10 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 
-### 4.4 Case reviews
+### 4.4 Screenshots of the evaluation
+
+**How to take safe screenshots.**
+
+- Enter the KUMA key with the secure prompt (`Read-Host -AsSecureString`), so it is never shown on screen.
+- Never show any key, the OTLP headers or tokens, the account avatar or e-mail address, or any `.env` content.
+- Crop or blur anything else that should not be published before the file is committed.
+- Check every screenshot before pushing.
+- The same rules apply to the redacted evidence copies in `Stage3/evidence/runs/` (see `Stage3/evidence/README.md`).
+
+File names and the redaction checklist are in `Stage3/screenshots/README.md`.
+
+<!-- How to switch a screenshot on: save the file under the name in its PENDING line. tools/build-report.py then embeds it automatically (the caption line and the PENDING line become one image with that caption) and lists every screenshot that is still pending. You may also replace the two lines by hand with ![<caption text>](screenshots/<name>.png); the build stops if a linked image file does not exist. -->
+
+#### Case 01
+
+*Screenshot 01a: Case 01 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-01-run.png
+
+*Screenshot 01b: Case 01 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-01-report.png
+
+#### Case 02
+
+*Screenshot 02a: Case 02 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-02-run.png
+
+*Screenshot 02b: Case 02 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-02-report.png
+
+#### Case 03
+
+*Screenshot 03a: Case 03 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-03-run.png
+
+*Screenshot 03b: Case 03 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-03-report.png
+
+#### Case 04
+
+*Screenshot 04a: Case 04 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-04-run.png
+
+*Screenshot 04b: Case 04 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-04-report.png
+
+#### Case 05
+
+*Screenshot 05a: Case 05 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-05-run.png
+
+*Screenshot 05b: Case 05 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-05-report.png
+
+#### Case 06
+
+*Screenshot 06a: Case 06 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-06-run.png
+
+*Screenshot 06b: Case 06 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-06-report.png
+
+#### Case 07
+
+*Screenshot 07a: Case 07 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-07-run.png
+
+*Screenshot 07b: Case 07 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-07-report.png
+
+#### Case 08
+
+*Screenshot 08a: Case 08 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-08-run.png
+
+*Screenshot 08b: Case 08 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-08-report.png
+
+#### Case 09
+
+*Screenshot 09a: Case 09 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-09-run.png
+
+*Screenshot 09b: Case 09 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-09-report.png
+
+#### Case 10
+
+*Screenshot 10a: Case 10 run: the terminal at the end of the run, with "Run state: report_ready" and the "Report:" path.*
+
+PENDING screenshot: Stage3/screenshots/case-10-run.png
+
+*Screenshot 10b: Case 10 Judge report: the status, issues and evidence gaps of `results/run_<id>.json`, or the terminal summary.*
+
+PENDING screenshot: Stage3/screenshots/case-10-report.png
+
+#### Optional: KUMA dashboard
+
+*Screenshot D1: The KUMA dashboard on defuzex.ai with the API key hidden (optional).*
+
+PENDING screenshot: Stage3/screenshots/kuma-dashboard.png
+
+### 4.5 Case reviews
 
 #### Review 01
 

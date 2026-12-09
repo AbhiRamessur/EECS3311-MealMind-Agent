@@ -20,7 +20,8 @@ try {
     }
     foreach ($shape in $doc.InlineShapes) {
         $shape.LockAspectRatio = -1
-        if ($shape.Width -gt $usable) { $shape.Width = $usable }
+        # Screenshots (alt text "Screenshot ...") always fill the usable width so terminal text stays readable.
+        if ($shape.AlternativeText -like 'Screenshot*' -or $shape.Width -gt $usable) { $shape.Width = $usable }
         if ($shape.Height -gt 640) { $shape.Height = 640 }
     }
     foreach ($table in $doc.Tables) {
