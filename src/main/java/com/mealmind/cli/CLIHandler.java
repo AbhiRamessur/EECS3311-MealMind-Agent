@@ -165,7 +165,7 @@ public final class CLIHandler {
      * @param line the command line
      */
     public void handleLine(String line) {
-        try {
+        reportProblems(() -> {
             // 'tools' takes raw JSON, which the tokenizer would break, so it gets the untokenized rest of the line.
             String[] head = line.strip().split("\\s+", 2);
             if (head[0].equalsIgnoreCase("tools")) {
@@ -176,6 +176,30 @@ public final class CLIHandler {
             if (!tokens.isEmpty()) {
                 dispatch(tokens.get(0).toLowerCase(Locale.ROOT), tokens.subList(1, tokens.size()));
             }
+        });
+    }
+
+    /**
+     * Runs one command that is already split into words, exactly as {@link #handleLine} runs the same words, and
+     * prints its result. Nothing is re-tokenized, so a word may contain spaces or quotes and is passed on as one
+     * argument; this lets callers that build commands from other text (the evaluation router) avoid building a
+     * command line string. The {@code tools} command is not available here. Problems are printed, never thrown.
+     *
+     * @param tokens the command and its arguments, e.g. {@code ["pantry", "add", "Milk", "2", "l"]}
+     * @throws NullPointerException if {@code tokens} or one of its elements is null
+     */
+    public void handleTokens(List<String> tokens) {
+        List<String> words = List.copyOf(tokens);
+        if (words.isEmpty()) {
+            return;
+        }
+        reportProblems(() -> dispatch(words.get(0).toLowerCase(Locale.ROOT), words.subList(1, words.size())));
+    }
+
+    /** Runs one command, printing the expected problems as "Usage:" or "Error:" lines instead of throwing them. */
+    private void reportProblems(Runnable command) {
+        try {
+            command.run();
         } catch (UsageException e) {
             out.println("Usage: " + e.getMessage());
         } catch (IllegalArgumentException | IncompatibleUnitException | NoSuchElementException

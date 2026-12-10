@@ -5,6 +5,7 @@ import com.mealmind.app.Startup;
 import com.mealmind.cli.BatchRunner;
 import com.mealmind.cli.CLIHandler;
 import com.mealmind.cli.LaunchOptions;
+import com.mealmind.eval.EvalSession;
 import com.mealmind.gui.GuiSelfTest;
 import com.mealmind.gui.MealMindApp;
 import com.mealmind.persistence.RepositoryException;
@@ -60,6 +61,10 @@ public final class Main {
                                             e.g. mvn -q javafx:run
               --gui-selftest              check the GUI wiring without showing a window (exit 0 ok, 1 failed, 3 skipped)
                                             e.g. mvn -q javafx:run "-Dmealmind.javafxArgs=--gui-selftest"
+              --eval-session              evaluation mode for the KUMA course runner: one JSON request per line on
+                                          standard input, one JSON answer per line on standard output; starts from a
+                                          fixed starting state in a temporary folder (cannot be combined with other options)
+                                            e.g. %1$s --eval-session < requests.jsonl
               --version                   print the version
                                             e.g. %1$s --version
               --help                      print this help
@@ -67,7 +72,8 @@ public final class Main {
             Options also work with one dash (-input, -llm, -help). In a script, blank lines and lines starting
             with # are skipped, and exit ends it early.
             Exit codes: 0 ok; 1 saved data could not be loaded or the GUI self-test failed; 2 invalid options
-            or an unreadable input file; 3 GUI self-test skipped; 4 a script command failed.
+            or an unreadable input file; 3 GUI self-test skipped; 4 a script command failed; 5 a protocol or
+            I/O failure in --eval-session.
             Data is stored in the directory named by MEALMIND_DATA_DIR (default: ./data).
             AI settings (LLM_PROVIDER, LLM_MODEL, OLLAMA_BASE_URL and the API key) come from the environment
             or .env (see .env.example); the key is never printed.""".formatted(JAR);
@@ -81,7 +87,8 @@ public final class Main {
      * @param args command-line arguments
      */
     public static void main(String[] args) {
-        int status = run(args, System.in, System.out, System.getenv(), Path.of(".env"), stdinIsTerminal());
+        int status = run(args, System.in, System.out, System.err, System.getenv(), Path.of(".env"),
+                stdinIsTerminal());
         if (status != 0) {
             System.exit(status);
         }
@@ -128,6 +135,25 @@ public final class Main {
      */
     public static int run(String[] args, InputStream in, PrintStream out, Map<String, String> env, Path envFile,
                           boolean stdinIsTerminal) {
+        return run(args, in, out, System.err, env, envFile, stdinIsTerminal);
+    }
+
+    /**
+     * Testable entry point with an explicit error stream, which {@code --eval-session} uses for everything that is
+     * not a protocol answer.
+     *
+     * @param args            command-line arguments (see {@code --help})
+     * @param in              where CLI commands (or evaluation requests) are read from
+     * @param out             where output (or evaluation answers) is printed
+     * @param err             where diagnostics are printed
+     * @param env             environment variables ({@code MEALMIND_DATA_DIR} and the AI settings)
+     * @param envFile         the {@code .env} file to read AI settings from (it may not exist)
+     * @param stdinIsTerminal false when standard input is piped, so it runs as a script
+     * @return the exit status (see {@code --help}); {@code --eval-session} returns 0 at end of input or
+     *         {@link EvalSession#PROTOCOL_FAILURE}
+     */
+    public static int run(String[] args, InputStream in, PrintStream out, PrintStream err, Map<String, String> env,
+                          Path envFile, boolean stdinIsTerminal) {
         LaunchOptions options;
         try {
             options = LaunchOptions.parse(args);
@@ -147,6 +173,10 @@ public final class Main {
             }
             case GUI_SELFTEST -> {
                 return guiSelfTest(out);
+            }
+            case EVAL_SESSION -> {
+                // Before any banner: standard output carries the JSON answers only.
+                return EvalSession.run(in, out, err, env, envFile, Clock.systemDefaultZone());
             }
             default -> {
                 // CLI and GUI continue below.

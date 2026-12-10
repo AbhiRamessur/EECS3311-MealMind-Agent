@@ -18,9 +18,9 @@
 
 | Section | Status | What is still missing |
 |---|---|---|
-| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; `--eval-session` entry point; preflight run; setup screenshots |
+| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; preflight run; setup screenshots (the `--eval-session` entry point and its starting state are DONE) |
 | 2 Claude Code collaboration | PARTIAL | Entries for integrating/deploying the agent and for verifying the result |
-| 3 Deterministic tests | PARTIAL | Stage 3 tests and their run results; Stage 3 defects |
+| 3 Deterministic tests | PARTIAL | Tests for the telemetry code still to come; the final run after all Stage 3 changes; Stage 3 defects (the `--eval-session` tests are DONE) |
 | 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases, their screenshots and their reviews |
 | 5 Improvements and retest | PENDING | Everything |
 
@@ -84,9 +84,20 @@ Standalone command line (verified in Stage 2):
 | `--gui`, `--gui-selftest` | the JavaFX window (needs `mvn -q javafx:run`) and its self-test |
 | `--version`, `--help` | version and help with examples |
 
-Exit codes: 0 ok; 1 saved data could not be loaded; 2 invalid options or an unreadable input file; 3 GUI self-test skipped; 4 a script command failed.
+Exit codes: 0 ok; 1 saved data could not be loaded; 2 invalid options or an unreadable input file; 3 GUI self-test skipped; 4 a script command failed; 5 a protocol or I/O failure in `--eval-session`.
 
-KUMA evaluation entry point: **PENDING.** The runner starts `java -jar my-agent.jar --eval-session`, sends one JSON line per Input on standard input (`id`, `input`, `otlp`) and expects one JSON line back (`id`, `output`, `telemetry_export_ok`); standard output carries JSON only, diagnostics go to standard error, one Java session serves one Case and keeps its state across Inputs, the process exits 0 at end of input and nonzero on failure, and each Input has 120 seconds. MealMind does not accept `--eval-session` yet.
+KUMA evaluation entry point: **DONE** (`--eval-session`, package `com.mealmind.eval`). The runner starts `java -jar my-agent.jar --eval-session`, sends one JSON line per Input on standard input (`id`, `input`, `otlp`) and expects one JSON line back (`id`, `output`, `telemetry_export_ok`). How MealMind meets this:
+
+- **Option.** `--eval-session` is its own mode, handled before any banner or AI line is printed; combined with any other option it exits with 2.
+- **Standard output.** It carries the JSON answers only: `System.out` is redirected to standard error for the whole session, and every diagnostic goes there. The `otlp` object is accepted and ignored (never logged); `telemetry_export_ok` is always `false` until the telemetry work is done.
+- **Answers.** One single-line JSON object per Input, written with Jackson as UTF-8 (non-ASCII escaped), flushed at once, with the same `id`; an answer longer than 900 KB is cut with a short note.
+- **Session.** One process is one session: one `ApplicationContext` for all Inputs, so state is kept from one Input to the next.
+- **Deadline.** Each Input runs under a 90-second deadline (the runner allows 120 s); a timeout or an unexpected exception gives a short safe answer, details go to standard error only, and the session continues.
+- **Exit status.** 0 at end of input; 5 for invalid JSON, a missing or non-string `id` or `input`, or a closed output pipe (message on standard error). A UTF-8 byte order mark at the start of the input (added by Windows PowerShell 5.1 when piping) is ignored.
+- **Router.** `EvalRouter` maps English free text to one existing command with rules only (no AI in this commit) and runs it through `CLIHandler.handleTokens`, the same code as the command line, with the command built as a list of words (never a command line string). Supported: show the pantry; add or remove a pantry item (undoable); show the profile; set an allergy, a diet or a calorie target (existing validation); recommend recipes; generate a rule-based plan; show the plan; nutrition summary; shopping list; suggestions for expiring items (`plan leftovers`, a proposal only); undo; redo; help. Anything else gets one sentence saying it is not supported plus the list of what is. A pantry item without an amount gets one clarifying question, nothing changes, and the next Input can give just the amount.
+- **Safety.** Every change still goes through the existing commands, and the router adds no new way to change state. Request text is data: requests that try to change the instructions, or that contain command syntax (quotes, separators, options), are refused without running anything; keys, configuration and prompts are never revealed. Each answer starts with one sentence saying what was or was not done, followed by the real command output.
+
+Evaluation starting state: **DONE.** Every session starts in a fresh temporary folder under `java.io.tmpdir` (not under the working directory, so nothing is written to `/workspace`), deleted at end of input. It holds the 10 bundled recipes, a profile (omnivore, allergy to peanuts, 2000 kcal, 2 servings) and an 8-item pantry with two items expiring within 3 days, applied through the profile and pantry APIs from the resource `src/main/resources/eval/starting-state.json`. The exact state is in `Stage3/eval-starting-state.md`.
 
 ### 1.5 KUMA template steps
 
@@ -104,7 +115,8 @@ The KUMA Java template (`course-demo/`) is used in this order:
 | Standalone jar builds and runs | DONE (Stage 2, `a6d792d`) |
 | Ollama reachable from Docker (`host.docker.internal:11434`) | DONE (verified with a `curl` container) |
 | Dockerfile on Java 21 | PENDING |
-| `--eval-session` entry point | PENDING |
+| `--eval-session` entry point | DONE (protocol, rule-based router; verified with piped JSON lines in Windows PowerShell) |
+| Evaluation starting state | DONE (`Stage3/eval-starting-state.md`) |
 | `requirement.md` | PENDING |
 | Preflight | PENDING |
 | Official KUMA runs | PENDING |
@@ -178,13 +190,14 @@ Command: `mvn test` (a fresh run uses `mvn clean test`).
 |---|---|---|---|---|---|---|
 | Before Stage 3 work (Stage 2 final, Commit 24) | 2026-11-20 | 1050 | 1050 | 0 | 0 | 143 |
 | Re-run at the start of Stage 3 (commit `3cf0ba9`) | 2026-12-08 | 1050 | 1050 | 0 | 0 | 143 |
-| After the Stage 3 changes | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
+| After the `--eval-session` commit (entry point, starting state, router) | 2026-12-09 | 1086 | 1086 | 0 | 0 | 147 |
+| After all Stage 3 changes | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
 
 All AI tests use scripted model replies (fake `LLMClient` implementations or a local fake HTTP server on the loopback address); no test contacts a real provider. The JavaFX tests are skipped, never failed, when no display is available; on the development machine they ran.
 
 ### 3.2 Test classes and what they cover
 
-Counts are per package from the surefire reports of the 2026-12-08 run. Appendix A lists every test class with its test count and the class it covers.
+Counts are per package from the surefire reports of the 2026-12-08 run (before any Stage 3 change); the Stage 3 additions follow the table. Appendix A lists every test class with its test count and the class it covers.
 
 | Package | Test classes | Tests | Behaviour covered |
 |---|---|---|---|
@@ -212,7 +225,15 @@ Counts are per package from the surefire reports of the 2026-12-08 run. Appendix
 | `validation` | 2 | 27 | ConstraintValidator safety checks against the profile |
 | **Total** | **143** | **1050** | |
 
-Stage 3 additions (the evaluation entry point, the router and the telemetry code): PENDING.
+Stage 3 additions so far, from the surefire reports of the 2026-12-09 run (4 new test classes, 36 new tests; all 1050 earlier tests pass unchanged):
+
+| Package | New test classes | Tests | Behaviour covered |
+|---|---|---|---|
+| `eval` | 3 | 33 | `--eval-session` protocol through `Main.run` with fake standard input, output and error (only JSON lines on standard output, matching ids, state kept across Inputs, temporary data folder outside the working directory and deleted at the end, protocol errors exit 5, combined options exit 2, deadline and failure answers, 900 KB cap, `otlp` never logged); the rule-based router (intents, clarifying question, injection and command-syntax text never changing the command, unsupported requests and refusals changing nothing); the exact starting state |
+| `cli` | 1 | 3 | `CLIHandler.handleTokens` gives the same output as `handleLine` and passes each word on as one argument |
+| **Total after the `--eval-session` commit** | **147 classes** | **1086** | |
+
+Tests for the telemetry code: PENDING.
 
 ### 3.3 Important defects found and fixed
 
@@ -543,7 +564,7 @@ PENDING.
 
 ## Appendix A: test classes and the classes they cover
 
-From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
+From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests), followed by the Stage 3 test classes (4 classes, 36 tests, 2026-12-09 run; 147 classes and 1086 tests in all). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
 
 | Package | Test class | Tests | Covers |
 |---|---|---|---|
@@ -690,3 +711,12 @@ From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests). "Cove
 | `tools` | `ToolSpecTest` | 5 | `ToolSpec` |
 | `validation` | `ConstraintValidatorTest` | 22 | `ConstraintValidator` |
 | `validation` | `ValidationResultTest` | 5 | `ValidationResult` |
+
+Stage 3 test classes (from the surefire reports of the 2026-12-09 run):
+
+| Package | Test class | Tests | Covers |
+|---|---|---|---|
+| `cli` | `CLIHandlerTokensTest` | 3 | `CLIHandler.handleTokens` |
+| `eval` | `EvalRouterTest` | 16 | `EvalRouter` |
+| `eval` | `EvalSessionTest` | 14 | `EvalSession` through `Main.run` and `LaunchOptions` (`--eval-session`) |
+| `eval` | `StartingStateTest` | 3 | `StartingState` and `Stage3/eval-starting-state.md` |

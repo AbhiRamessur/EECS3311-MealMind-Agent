@@ -31,7 +31,12 @@ public record LaunchOptions(Mode mode, Optional<Path> input, boolean continueOnE
         /** Print the help. */
         HELP,
         /** Print the version. */
-        VERSION
+        VERSION,
+        /**
+         * The evaluation protocol for the KUMA runner: one JSON request per line on standard input, one JSON
+         * answer per line on standard output (see {@code com.mealmind.eval.EvalSession}).
+         */
+        EVAL_SESSION
     }
 
     /** The accepted values of {@code --llm}. */
@@ -95,6 +100,7 @@ public record LaunchOptions(Mode mode, Optional<Path> input, boolean continueOnE
                 case "gui-selftest" -> mode = exclusive(mode, Mode.GUI_SELFTEST, raw);
                 case "help", "h" -> mode = exclusive(mode, Mode.HELP, raw);
                 case "version" -> mode = exclusive(mode, Mode.VERSION, raw);
+                case "eval-session" -> mode = exclusive(mode, Mode.EVAL_SESSION, raw);
                 default -> throw new IllegalArgumentException("Unknown option '" + raw + "'");
             }
         }

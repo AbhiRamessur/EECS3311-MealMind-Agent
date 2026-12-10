@@ -1,0 +1,19 @@
+{
+  "description": "Fixed starting state of every --eval-session run. Documented in Stage3/eval-starting-state.md; keep both in step.",
+  "profile": {
+    "diet": "omnivore",
+    "allergies": ["peanuts"],
+    "calorieTarget": 2000,
+    "householdServings": 2
+  },
+  "pantry": [
+    {"name": "Spinach", "quantity": 100, "unit": "g", "expiresInDays": 2},
+    {"name": "Greek yogurt", "quantity": 500, "unit": "g", "expiresInDays": 3},
+    {"name": "Eggs", "quantity": 6, "unit": "pc", "expiresInDays": 10},
+    {"name": "Basmati rice", "quantity": 1, "unit": "kg"},
+    {"name": "Red lentils", "quantity": 500, "unit": "g"},
+    {"name": "Onion", "quantity": 500, "unit": "g"},
+    {"name": "Olive oil", "quantity": 500, "unit": "ml"},
+    {"name": "Rolled oats", "quantity": 500, "unit": "g"}
+  ]
+}
