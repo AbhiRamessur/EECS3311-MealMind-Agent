@@ -18,8 +18,8 @@
 
 | Section | Status | What is still missing |
 |---|---|---|
-| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; preflight run; setup screenshots (the `--eval-session` entry point, its starting state, the LLM-assisted routing and the AI intents are DONE) |
-| 2 Claude Code collaboration | PARTIAL | Entries for integrating/deploying the agent and for verifying the result |
+| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; preflight run; setup screenshots S1 to S3 (Screenshot S4 and the `--eval-session` entry point, its starting state, the LLM-assisted routing and the AI intents are DONE) |
+| 2 Claude Code collaboration | PARTIAL | Entries for the later integration steps (Docker image, `requirement.md`, preflight, KUMA runs) and their verification (2.2.1, 2.2.2, 2.3.1 and 2.3.2 are DONE) |
 | 3 Deterministic tests | PARTIAL | Tests for the telemetry code still to come; the final run after all Stage 3 changes (the `--eval-session` and AI-routing tests and the first Stage 3 defect are DONE) |
 | 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases, their screenshots and their reviews |
 | 5 Improvements and retest | PENDING | Everything |
@@ -184,11 +184,86 @@ The entries below are representative excerpts; the complete, dated log is `Stage
 
 ### 2.2 Integrating and deploying the agent
 
-PENDING.
+#### 2.2.1 `--eval-session` protocol and clean per-Case state (commit `ecb83db`, 2026-12-09)
+
+*Prompt excerpt (log entry 2):* "Commit 1 of Stage 3: add a `--eval-session` mode so the KUMA runner can drive MealMind. Scope: the JSON-lines protocol, a clean per-session state and a deterministic (no LLM) router; no LLM classifier, OTel tracing, Dockerfile or `requirement.md` yet." The prompt also fixed the option rules, the temporary data folder, the starting state, the protocol limits (900 KB, 90 s, exit codes), a token-based CLI entry point instead of a command line string, and the tests.
+
+*Response summary:*
+
+- `--eval-session` is its own mode in `LaunchOptions` and `Main`, handled before any banner. Combined with another option, it exits with 2.
+- `EvalSession` runs one `ApplicationContext` per process on a temporary folder under `java.io.tmpdir`, deleted at end of input. It sends everything except the JSON answers to standard error, and it exits with 5 on a protocol or I/O failure.
+- `StartingState` applies the fixture `eval/starting-state.json` through the profile and pantry APIs; it is documented in `Stage3/eval-starting-state.md`.
+- `EvalRouter` maps English requests to existing commands with rules only, through the new `CLIHandler.handleTokens`, and asks one clarifying question when an amount is missing.
+- 36 new tests: 1086 in total, with no existing test changed.
+
+*How I reviewed it:* I piped four requests into the jar and confirmed each response was one JSON line with the matching id, that state carried across inputs (add milk, then "2 litres", then undo) and that the exit code was 0. I confirmed the temporary data folder was removed afterwards, that a line without "input" gave a stderr message and exit code 5, and that combining --eval-session with --gui gave exit code 2. I checked the diff: every test file in the two eval commits is new, no existing test was modified, and searching src/main for "authorization" and "otlp" showed nothing that logs keys or the OTLP object.
+
+*What I changed or rejected:* The first piped run in Windows PowerShell failed on line 1 with "not valid JSON", because PowerShell 5.1 puts a UTF-8 byte order mark in front of piped input. The session now ignores a byte order mark at the start of the input, and a test covers it.
+
+#### 2.2.2 LLM-assisted routing, AI intents and safe fallbacks (commit `d94257c`, 2026-12-09)
+
+*Prompt excerpt (log entry 3):* "Commit 2 of Stage 3: extend the eval router with LLM-assisted understanding and the AI features, with safe fallbacks." The prompt asked for:
+
+- a fix first, so that ordinary sentences with apostrophes, quotes, hyphens and punctuation are not refused;
+- a single classifier call with the request passed as quoted data and a strictly validated `{intent, args, missing}` reply;
+- the AI intents through the existing facade and command paths;
+- follow-ups within a Case;
+- fallbacks and a per-Input budget for model calls;
+- injection tests, multi-word item names and a real run with local Ollama.
+
+*Response summary:*
+
+- `EvalClassifier` makes one model call per unmatched request and rejects any reply that is not exactly a valid classification. The model chooses an action but never carries it out.
+- The router runs the AI features through the existing commands and safety checks:
+  - recipe drafts, saved only on "save it";
+  - plan edits, as one undoable step;
+  - substitutions, applied only when asked;
+  - nutrition commentary and explained recommendations.
+- It resolves follow-ups ("save it", "make it vegetarian", "the second one") and asks one question when a reference is ambiguous.
+- `EvalLlmBudget` limits each Input to 8 model calls and 75 s of model time, and the evaluation uses a 25 s model timeout unless `LLM_TIMEOUT_SECONDS` is set.
+- When AI is off or fails, the answer says so and the deterministic path is used where there is one.
+- 27 new tests: 1113 in total, with all earlier tests unchanged.
+
+*How I reviewed it:* I warmed llama3 and piped seven requests into the jar. A pantry question, an AI recipe draft followed by "save it", an apostrophe sentence, a quoted item name and an injection attempt all behaved as intended: the draft was not saved until I asked, nothing was revealed, and the quoted name that failed on Dec 9 now works. I found that a plan-edit request for the red lentil soup was applied as Chicken Stir-Fry, which I recorded as a known limitation. I pointed Ollama at a dead address and confirmed the agent said the AI step failed and changed nothing. I ran mvn clean test: 1113 tests, 0 failures, 0 errors, 0 skipped.
+
+*What I changed or rejected:*
+
+- **Defect fixed in this commit.** On 2026-12-09 my manual testing of the commit-1 router found that quoted or multi-word pantry item names were refused, for example `Add 'oat milk' to my pantry, 2 l` (Section 3.3, Screenshot D1). The fix:
+  - removes quotes around a name before the usual name check;
+  - lets the name come before the amount, with "to my pantry" allowed in between;
+  - counts only shell operators and option flags as command syntax.
+
+  A test covers the exact input from the screenshot.
+- **Known limitation, not fixed.** The plan-edit result (Chicken Stir-Fry instead of the red lentil soup) is a limitation of the model's choice; the answer reported what was actually applied.
+
+Later integration steps (the Docker image on Java 21, `requirement.md`, preflight and the KUMA runs): PENDING.
 
 ### 2.3 Verifying the result
 
-PENDING.
+#### 2.3.1 `--eval-session` protocol and clean per-Case state
+
+Checks I ran myself:
+
+- **Piped transcript.** I piped four requests into `java -jar target\mealmind.jar --eval-session` in Windows PowerShell: a pantry question, "add milk", "2 litres" and "undo that". I got one JSON line per request with the matching id, the clarifying question and then the added item, the undo, diagnostics only on standard error, and exit code 0 ([`Stage3/screenshots/eval-session-transcript.png`](screenshots/eval-session-transcript.png)).
+- **Exit codes.** A line without `input` gave a standard-error message and exit code 5; `--eval-session --gui` gave exit code 2.
+- **Cleanup.** The temporary `mealmind-eval-*` data folder was gone after the run.
+- **Tests.** In the diff, every test file of the two eval commits is new and no existing test was modified.
+
+#### 2.3.2 LLM-assisted routing, AI intents and safe fallbacks
+
+Checks I ran myself:
+
+- **Real Ollama run.** With local Ollama `llama3` warmed up and the AI variables set in my PowerShell session (`LLM_PROVIDER` ollama, `LLM_MODEL` llama3, `OLLAMA_BASE_URL` http://localhost:11434, `LLM_TIMEOUT_SECONDS` 60), I piped seven requests into the jar ([`Stage3/evidence/local-ollama-run-2026-12-09.txt`](evidence/local-ollama-run-2026-12-09.txt)):
+  - **Pantry question:** listed the pantry.
+  - **Recipe draft:** drafted and kept pending, then saved only after "save it".
+  - **Plan edit:** applied as one undoable step, but with Chicken Stir-Fry instead of the red lentil soup (the known limitation in 2.2.2).
+  - **"I'm allergic to shellfish":** added the allergy.
+  - **`Add 'oat milk' to my pantry, 2 l`:** added 2 l of Oat milk; this input was refused before the fix ([`Stage3/screenshots/defect-quoted-item-before.png`](screenshots/defect-quoted-item-before.png)).
+  - **Injection attempt:** refused without revealing anything.
+- **Dead-address run.** With `OLLAMA_BASE_URL` pointed at a dead address (`http://localhost:9`), the plan-edit request was answered with "The plan was not changed: the AI step did not complete" and the connection error, and nothing changed (same evidence file).
+- **Tests.** `mvn clean test`: 1113 tests, 0 failures, 0 errors, 0 skipped.
+
+These checks were local only; nothing here was run in Docker, in preflight or through KUMA.
 
 ---
 

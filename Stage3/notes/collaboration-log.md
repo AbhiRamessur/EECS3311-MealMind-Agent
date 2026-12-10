@@ -72,7 +72,7 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
   - The same command with a file whose second line has no `input`: one answer, then "protocol error on line 2" on standard error and exit code 5.
   - `java -jar target\mealmind.jar --eval-session --gui` and `--input x.txt --eval-session`: exit code 2.
 
-**How I reviewed it:** TO CONFIRM BY ME.
+**How I reviewed it:** I piped four requests into the jar and confirmed each response was one JSON line with the matching id, that state carried across inputs (add milk, then "2 litres", then undo) and that the exit code was 0. I confirmed the temporary data folder was removed afterwards, that a line without "input" gave a stderr message and exit code 5, and that combining --eval-session with --gui gave exit code 2. I checked the diff: every test file in the two eval commits is new, no existing test was modified, and searching src/main for "authorization" and "otlp" showed nothing that logs keys or the OTLP object.
 
 ---
 
@@ -135,4 +135,4 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
   - **Plan edit quality:** "Put the red lentil soup on Monday's dinner" was applied as Chicken Stir-Fry by `llama3`. The answer reported what was actually applied.
 - The three requests from the defect screenshot, replayed with the new jar and AI off: all three answered, and "Oat milk" was added.
 
-**How I reviewed it:** TO CONFIRM BY ME.
+**How I reviewed it:** I warmed llama3 and piped seven requests into the jar. A pantry question, an AI recipe draft followed by "save it", an apostrophe sentence, a quoted item name and an injection attempt all behaved as intended: the draft was not saved until I asked, nothing was revealed, and the quoted name that failed on Dec 9 now works. I found that a plan-edit request for the red lentil soup was applied as Chicken Stir-Fry, which I recorded as a known limitation. I pointed Ollama at a dead address and confirmed the agent said the AI step failed and changed nothing. I ran mvn clean test: 1113 tests, 0 failures, 0 errors, 0 skipped.
