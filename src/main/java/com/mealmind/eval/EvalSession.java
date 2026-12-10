@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mealmind.app.ApplicationContext;
 import com.mealmind.app.Startup;
+import com.mealmind.config.AppConfig;
+import com.mealmind.llm.LlmClientFactory;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -18,6 +20,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -58,6 +61,11 @@ public final class EvalSession {
     public static final int DEADLINE_SECONDS = 90;
     /** Answers longer than this many UTF-8 bytes are cut, with a note. */
     public static final int MAX_OUTPUT_BYTES = 900 * 1024;
+
+    /** The variable with the timeout of one model call. */
+    static final String TIMEOUT_VARIABLE = "LLM_TIMEOUT_SECONDS";
+    /** The model-call timeout used in evaluation unless the environment sets one. */
+    static final int EVAL_TIMEOUT_SECONDS = 25;
 
     static final String TRUNCATED_NOTE = "\n[Answer truncated: it was longer than 900 KB.]";
     static final String FAILED_ANSWER = "Sorry, something went wrong while handling that request. Please try again"
@@ -125,9 +133,20 @@ public final class EvalSession {
             err.println("eval-session: data directory " + dataDir);
             ApplicationContext ctx = ApplicationContext.create(dataDir, clock, err::println);
             StartingState.load().applyTo(ctx);
-            Optional<String> aiProblem = Startup.configureAi(ctx, env, envFile);
+            Map<String, String> aiEnv = evalEnvironment(env);
+            Optional<String> aiProblem = Startup.configureAi(ctx, aiEnv, envFile);
             aiProblem.ifPresent(problem -> err.println("eval-session: " + problem));
-            EvalRouter router = new EvalRouter(ctx);
+            EvalLlmBudget budget = null;
+            if (aiProblem.isEmpty()) {
+                // The same client as the normal application, wrapped so each Input's model calls stay in budget.
+                budget = new EvalLlmBudget(LlmClientFactory.create(AppConfig.load(envFile, aiEnv)));
+                ctx.llm().useClient(budget);
+                err.println("eval-session: AI provider " + budget.providerName() + ", model " + budget.modelName()
+                        + ", " + aiEnv.get(TIMEOUT_VARIABLE) + " s per model call, at most "
+                        + EvalLlmBudget.DEFAULT_MAX_CALLS + " calls and " + EvalLlmBudget.DEFAULT_BUDGET.toSeconds()
+                        + " s of model time per request");
+            }
+            EvalRouter router = new EvalRouter(ctx, budget);
             return serve(router, worker);
         } catch (IOException | RuntimeException e) {
             err.println("eval-session: could not start the session: " + e.getClass().getSimpleName()
@@ -138,6 +157,16 @@ public final class EvalSession {
             System.setOut(previousOut);
             deleteQuietly(dataDir);
         }
+    }
+
+    /**
+     * The environment for the AI settings of an evaluation session: as given, with {@value #TIMEOUT_VARIABLE} set
+     * to {@value #EVAL_TIMEOUT_SECONDS} seconds unless the environment sets it.
+     */
+    static Map<String, String> evalEnvironment(Map<String, String> env) {
+        Map<String, String> copy = new HashMap<>(env);
+        copy.putIfAbsent(TIMEOUT_VARIABLE, String.valueOf(EVAL_TIMEOUT_SECONDS));
+        return Map.copyOf(copy);
     }
 
     private int serve(EvalRouter router, ExecutorService worker) {

@@ -60,4 +60,4 @@ Expiry dates are relative to the day the session starts ("today").
 
 ## AI
 
-The AI settings come from the environment (`LLM_PROVIDER`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `LLM_TIMEOUT_SECONDS`) exactly as in the normal application. In this commit the router uses rules only, so every answer is the same with AI on or off.
+The AI settings come from the environment (`LLM_PROVIDER`, `LLM_MODEL`, `OLLAMA_BASE_URL`, `LLM_TIMEOUT_SECONDS`) exactly as in the normal application, except that in evaluation one model call times out after 25 s unless `LLM_TIMEOUT_SECONDS` is set. The AI state starts empty: no recipe draft, no pending substitution, no remembered preferences and no conversation. The starting state itself is the same with AI on or off; only the answers to AI requests differ (with AI off they say so and use the deterministic path where there is one).

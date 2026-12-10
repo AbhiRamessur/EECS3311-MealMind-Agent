@@ -18,9 +18,9 @@
 
 | Section | Status | What is still missing |
 |---|---|---|
-| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; preflight run; setup screenshots (the `--eval-session` entry point and its starting state are DONE) |
+| 1 Project and local setup | PARTIAL | Evaluated commit; Dockerfile on Java 21; preflight run; setup screenshots (the `--eval-session` entry point, its starting state, the LLM-assisted routing and the AI intents are DONE) |
 | 2 Claude Code collaboration | PARTIAL | Entries for integrating/deploying the agent and for verifying the result |
-| 3 Deterministic tests | PARTIAL | Tests for the telemetry code still to come; the final run after all Stage 3 changes; Stage 3 defects (the `--eval-session` tests are DONE) |
+| 3 Deterministic tests | PARTIAL | Tests for the telemetry code still to come; the final run after all Stage 3 changes (the `--eval-session` and AI-routing tests and the first Stage 3 defect are DONE) |
 | 4 KUMA evaluation and case analyses | PENDING | `requirement.md` and the behavioral requirements; all ten Cases, their screenshots and their reviews |
 | 5 Improvements and retest | PENDING | Everything |
 
@@ -94,8 +94,19 @@ KUMA evaluation entry point: **DONE** (`--eval-session`, package `com.mealmind.e
 - **Session.** One process is one session: one `ApplicationContext` for all Inputs, so state is kept from one Input to the next.
 - **Deadline.** Each Input runs under a 90-second deadline (the runner allows 120 s); a timeout or an unexpected exception gives a short safe answer, details go to standard error only, and the session continues.
 - **Exit status.** 0 at end of input; 5 for invalid JSON, a missing or non-string `id` or `input`, or a closed output pipe (message on standard error). A UTF-8 byte order mark at the start of the input (added by Windows PowerShell 5.1 when piping) is ignored.
-- **Router.** `EvalRouter` maps English free text to one existing command with rules only (no AI in this commit) and runs it through `CLIHandler.handleTokens`, the same code as the command line, with the command built as a list of words (never a command line string). Supported: show the pantry; add or remove a pantry item (undoable); show the profile; set an allergy, a diet or a calorie target (existing validation); recommend recipes; generate a rule-based plan; show the plan; nutrition summary; shopping list; suggestions for expiring items (`plan leftovers`, a proposal only); undo; redo; help. Anything else gets one sentence saying it is not supported plus the list of what is. A pantry item without an amount gets one clarifying question, nothing changes, and the next Input can give just the amount.
-- **Safety.** Every change still goes through the existing commands, and the router adds no new way to change state. Request text is data: requests that try to change the instructions, or that contain command syntax (quotes, separators, options), are refused without running anything; keys, configuration and prompts are never revealed. Each answer starts with one sentence saying what was or was not done, followed by the real command output.
+- **Router.** `EvalRouter` maps English free text to one existing command and runs it through `CLIHandler.handleTokens`, the same code as the command line, with the command built as a list of words (never a command line string). Free text that a feature needs, such as a recipe idea or a plan change, is passed as one data argument.
+  - Deterministic rules come first. Supported: show the pantry; add or remove a pantry item (undoable; multi-word names with or without quotes, for example `add oat milk 2 l` or `add 'oat milk' 2 l`); show the profile; set an allergy, a diet or a calorie target (existing validation); a preference note such as "don't use eggs" (`memory remember`); recommend recipes; generate a rule-based plan; show the plan; nutrition summary; shopping list; suggestions for expiring items (`plan leftovers`, a proposal only); undo; redo; help.
+  - When no rule matches and AI is available, one model call classifies the request (`EvalClassifier`). The request is passed as a quoted JSON string labelled as data. The reply must be exactly `{intent, args, missing}`, with the intent on a fixed list and only that intent's arguments. Anything else (bad JSON, unknown intent, extra fields) is treated as not understood, never guessed. The chosen arguments go through the same checks as typed input; the model chooses an action but never carries it out.
+  - AI intents use the existing `AgentFacade` paths and their safety checks:
+    - a recipe draft, kept pending and saved only on "save it" (re-checked, undoable);
+    - a natural-language plan change, applied as one undoable step through `PlanEditChecker` and `PlanEditor`;
+    - ingredient substitutions, suggested only and applied on "apply the first one" (re-checked, undoable);
+    - nutrition commentary on computed figures;
+    - recommendations with AI explanations.
+  - Follow-ups within one Case: "save it", "discard it", "make it vegetarian" (the recipe draft or the plan, whichever the last answer was about), "the second one" (a substitution option or a recommended recipe), "undo that", a missing amount or recipe given in the next Input. An ambiguous reference gets one clarifying question and changes nothing.
+  - Anything else gets one sentence saying it is not supported plus the list of what is.
+- **AI limits and fallbacks.** In evaluation each model call times out after 25 s unless `LLM_TIMEOUT_SECONDS` is set. The model calls of one Input are limited to 8 calls and 75 s in total (`EvalLlmBudget`), so an Input finishes well under the 90-second deadline. When AI is disabled, unavailable, times out or fails, the answer says so in one sentence and the deterministic path is used where there is one: recommendations instead of a recipe draft, computed nutrition or recommendations without the AI explanation. Otherwise nothing changes.
+- **Safety.** Every change still goes through the existing commands, and the router adds no new way to change state. Request text is data. Requests that try to change the instructions, or that contain command syntax (shell operators such as `;`, `&&`, `|`, backticks, `$(`, or option flags such as `--replace`), are refused without running anything and never reach the model; ordinary sentences with apostrophes, quotes, hyphens and punctuation are accepted. Keys, configuration and prompts are never revealed. Text inside pantry item names, recipes and tool results stays data under the existing prompts' data rule. Each answer starts with one sentence saying what was or was not done (AI nutrition figures are labelled as estimates), followed by the real command output.
 
 Evaluation starting state: **DONE.** Every session starts in a fresh temporary folder under `java.io.tmpdir` (not under the working directory, so nothing is written to `/workspace`), deleted at end of input. It holds the 10 bundled recipes, a profile (omnivore, allergy to peanuts, 2000 kcal, 2 servings) and an 8-item pantry with two items expiring within 3 days, applied through the profile and pantry APIs from the resource `src/main/resources/eval/starting-state.json`. The exact state is in `Stage3/eval-starting-state.md`.
 
@@ -116,6 +127,7 @@ The KUMA Java template (`course-demo/`) is used in this order:
 | Ollama reachable from Docker (`host.docker.internal:11434`) | DONE (verified with a `curl` container) |
 | Dockerfile on Java 21 | PENDING |
 | `--eval-session` entry point | DONE (protocol, rule-based router; verified with piped JSON lines in Windows PowerShell) |
+| LLM-assisted routing, AI intents and fallbacks | DONE (verified locally with Ollama `llama3`, not in Docker) |
 | Evaluation starting state | DONE (`Stage3/eval-starting-state.md`) |
 | `requirement.md` | PENDING |
 | Preflight | PENDING |
@@ -191,6 +203,7 @@ Command: `mvn test` (a fresh run uses `mvn clean test`).
 | Before Stage 3 work (Stage 2 final, Commit 24) | 2026-11-20 | 1050 | 1050 | 0 | 0 | 143 |
 | Re-run at the start of Stage 3 (commit `3cf0ba9`) | 2026-12-08 | 1050 | 1050 | 0 | 0 | 143 |
 | After the `--eval-session` commit (entry point, starting state, router) | 2026-12-09 | 1086 | 1086 | 0 | 0 | 147 |
+| After the AI-routing commit (classifier, AI intents, fallbacks) | 2026-12-09 | 1113 | 1113 | 0 | 0 | 148 |
 | After all Stage 3 changes | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
 
 All AI tests use scripted model replies (fake `LLMClient` implementations or a local fake HTTP server on the loopback address); no test contacts a real provider. The JavaFX tests are skipped, never failed, when no display is available; on the development machine they ran.
@@ -225,13 +238,15 @@ Counts are per package from the surefire reports of the 2026-12-08 run (before a
 | `validation` | 2 | 27 | ConstraintValidator safety checks against the profile |
 | **Total** | **143** | **1050** | |
 
-Stage 3 additions so far, from the surefire reports of the 2026-12-09 run (4 new test classes, 36 new tests; all 1050 earlier tests pass unchanged):
+Stage 3 additions so far, from the surefire reports of the 2026-12-09 runs (5 new test classes, 63 new tests; all 1050 earlier tests and the 36 tests of the `--eval-session` commit pass unchanged):
 
 | Package | New test classes | Tests | Behaviour covered |
 |---|---|---|---|
+| `eval` | 1 | 27 | LLM-assisted routing with a scripted model (no network): each AI intent's happy path (recipe draft and "save it", "make it vegetarian", plan edit and undo, plan-edit question, substitution suggest, apply and undo, nutrition commentary, explained recommendations); malformed, unknown and extra-field classifier replies; unsafe model-chosen arguments; AI off; a model timeout cut off by the per-request budget; apostrophes, quotes and multi-word names (including the defect in 3.3); follow-up references and ambiguous ones; injected pantry item names and requests for prompts or keys never reaching the model; unsupported requests changing nothing |
 | `eval` | 3 | 33 | `--eval-session` protocol through `Main.run` with fake standard input, output and error (only JSON lines on standard output, matching ids, state kept across Inputs, temporary data folder outside the working directory and deleted at the end, protocol errors exit 5, combined options exit 2, deadline and failure answers, 900 KB cap, `otlp` never logged); the rule-based router (intents, clarifying question, injection and command-syntax text never changing the command, unsupported requests and refusals changing nothing); the exact starting state |
 | `cli` | 1 | 3 | `CLIHandler.handleTokens` gives the same output as `handleLine` and passes each word on as one argument |
 | **Total after the `--eval-session` commit** | **147 classes** | **1086** | |
+| **Total after the AI-routing commit** | **148 classes** | **1113** | |
 
 Tests for the telemetry code: PENDING.
 
@@ -251,7 +266,17 @@ From the Stage 2 change log (`Stage2/Stage2_Implementation_Report.md`). The comm
 | Plan-edit message named a different recipe than the one applied (R103) | Live testing with Ollama llama3 | Explanations naming another book recipe are dropped; CLI and facade tests reproduce the case | CR-183 | [e6aed66](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/e6aed662aebd54a715170176764f5befe9d3885c) (Commit 19) |
 | Nutrition commentary said targets were met or missed when none were set | Live testing with Ollama llama3 | Prompt states that no targets are set (or lists exactly the set ones); target/goal words repaired when none are set | CR-184 | [e6aed66](https://github.com/AbhiRamessur/EECS3311-MealMind-Agent/commit/e6aed662aebd54a715170176764f5befe9d3885c) (Commit 19) |
 
-Defects found during Stage 3: PENDING.
+Defects found during Stage 3:
+
+| Defect | How it was caught | Correction | Commit |
+|---|---|---|---|
+| The eval router refused quoted or multi-word pantry item names, for example `Add 'oat milk' to my pantry, 2 l` ("I could not use that item name, so nothing was changed") | Manual testing of `--eval-session` in Windows PowerShell on 2026-12-09 | Quotes around a name are removed before the name check; the name may come before the amount; "to my pantry" may come between them; only shell operators and option flags count as command syntax; tests for each form (`EvalAiRouterTest`) | AI-routing commit ("feat(eval): LLM-assisted routing, AI intents and safe fallbacks") |
+
+*Screenshot D1: Defect before the fix: in a piped `--eval-session` run, `Add 'oat milk' to my pantry, 2 l` (id 3) was refused with "I could not use that item name", while the allergy and recommendation requests (ids 1 and 2) were answered.*
+
+PENDING screenshot: Stage3/screenshots/defect-quoted-item-before.png
+
+More Stage 3 defects: PENDING.
 
 ---
 
@@ -564,7 +589,7 @@ PENDING.
 
 ## Appendix A: test classes and the classes they cover
 
-From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests), followed by the Stage 3 test classes (4 classes, 36 tests, 2026-12-09 run; 147 classes and 1086 tests in all). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
+From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests), followed by the Stage 3 test classes (5 classes, 63 tests, 2026-12-09 runs; 148 classes and 1113 tests in all). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
 
 | Package | Test class | Tests | Covers |
 |---|---|---|---|
@@ -717,6 +742,7 @@ Stage 3 test classes (from the surefire reports of the 2026-12-09 run):
 | Package | Test class | Tests | Covers |
 |---|---|---|---|
 | `cli` | `CLIHandlerTokensTest` | 3 | `CLIHandler.handleTokens` |
+| `eval` | `EvalAiRouterTest` | 27 | `EvalRouter` with AI, `EvalClassifier` and `EvalLlmBudget` (scripted model) |
 | `eval` | `EvalRouterTest` | 16 | `EvalRouter` |
 | `eval` | `EvalSessionTest` | 14 | `EvalSession` through `Main.run` and `LaunchOptions` (`--eval-session`) |
 | `eval` | `StartingStateTest` | 3 | `StartingState` and `Stage3/eval-starting-state.md` |
