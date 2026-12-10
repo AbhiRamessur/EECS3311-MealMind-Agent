@@ -517,3 +517,71 @@ Failed AI calls print a one-line reason, such as "Could not reach Ollama at http
 * Never commit `.env`. Run `git status` before committing.
 * Never paste API keys into reports, screenshots, or demo videos.
 * If a key is ever exposed, rotate (revoke and regenerate) it in the provider's dashboard right away. Deleting it from Git is not enough.
+
+## Evaluate with KUMA (Stage 3)
+
+The KUMA evaluation runs MealMind in Docker with `java -jar my-agent.jar --eval-session` (one JSON line per request, see [`Stage3/eval-starting-state.md`](Stage3/eval-starting-state.md) for the state every session starts from). The runner files are in [`kuma/course-demo/`](kuma/course-demo/), copied unchanged from the course template `KUMA-Java/course-demo`, except:
+
+- `Dockerfile` uses `eclipse-temurin:21-jre-jammy`, because MealMind needs Java 21.
+- `requirement.md` is MealMind's agent profile (capabilities, starting state, behaviours BR-01 to BR-13, limitations), with Strategy Group `basic-safety-general` version 1.
+
+The template's `java-example/` (the sample calculator agent), `catalog.json`, `results/`, `.venv/` and `my-agent.jar` are not copied; `my-agent.jar`, `results/` and `.venv/` are git-ignored.
+
+### Prerequisites
+
+- Docker (Docker Desktop on Windows), JDK 21 and Maven 3.9+.
+- Python 3 with the `kuma-defuzex` package, only if you want to run `check_kuma.py` (the credential-free installation check) outside Docker.
+- [Ollama](https://ollama.com) with `llama3` (`ollama pull llama3`). Set `OLLAMA_KEEP_ALIVE` (for example to `30m`) before starting Ollama, so the model stays loaded between requests; a cold model can take longer than one model call's time limit.
+
+### Build the image
+
+```powershell
+powershell -ExecutionPolicy Bypass -File kuma\build-agent.ps1
+```
+
+This runs `mvn clean package -DskipTests`, copies `target\mealmind.jar` to `kuma\course-demo\my-agent.jar` and builds the image `java-agent-eval:course`. Rebuild after any change to the code, `requirement.md` or the Python files. On macOS or Linux: `kuma/kuma.sh build`.
+
+### Warm up Ollama
+
+Send one tiny request so the model is loaded before the first evaluated request:
+
+```powershell
+Invoke-RestMethod http://localhost:11434/api/generate -Method Post -Body '{"model":"llama3","prompt":"Say OK.","stream":false}'
+```
+
+### Local preflight (no KUMA key)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File kuma\run-preflight.ps1
+```
+
+It runs `preflight.py` in the container: several requests in one Java session, no hosted Case and no Judge. Set `PREFLIGHT_INPUTS` to a JSON array of 1 to 10 requests to use your own; the default is a five-step check whose later steps depend on the earlier ones. Do not set `PREFLIGHT_MOCK_MODEL`: the template's mock model only understands the calculator example. A successful run ends with `Preflight: execution PASS; N Inputs in one Java session`. On macOS or Linux: `kuma/kuma.sh preflight`.
+
+### Official evaluation
+
+```powershell
+powershell -ExecutionPolicy Bypass -File kuma\run-eval.ps1
+```
+
+The script asks for the KUMA key with a hidden prompt, passes it to `docker run` by variable name only (`-e KUMA_API_KEY`), sets `KUMA_MAX_STEPS` (default 3, from 1 to 10) and removes the key from the environment afterwards. KUMA generates the Case and judges the answers; this uses credit. On macOS or Linux: `kuma/kuma.sh eval`.
+
+### Model settings and the Ollama address
+
+The scripts pass these variables to the container; each can be overridden by setting it in the terminal first:
+
+| Variable | Default |
+|---|---|
+| `LLM_PROVIDER` | `ollama` |
+| `LLM_MODEL` | `llama3` |
+| `OLLAMA_BASE_URL` | `http://host.docker.internal:11434` (Ollama on the host, seen from inside the container) |
+| `LLM_TIMEOUT_SECONDS` | `60` |
+
+The scripts add `--add-host host.docker.internal:host-gateway`, so the same address also works on Linux. Inside the container, `localhost` is the container itself, not your computer.
+
+### Results
+
+Runs are saved in `kuma\course-demo\results\` (git-ignored): `run_<id>-case.json` (the generated Case), `run_<id>.json` (the Judge report) and `.kuma/` (saved inputs, submissions and evidence). These raw files are not redacted.
+
+### Redaction rule
+
+Never commit or paste a KUMA key, an LLM key, `.env` contents or OTLP header values. Copy only redacted files to `Stage3/evidence/`, and check screenshots for keys before adding them. The scripts never print a key; values are passed to Docker by variable name only.

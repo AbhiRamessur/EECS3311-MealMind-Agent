@@ -136,3 +136,41 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 - The three requests from the defect screenshot, replayed with the new jar and AI off: all three answered, and "Oat milk" was added.
 
 **How I reviewed it:** I warmed llama3 and piped seven requests into the jar. A pantry question, an AI recipe draft followed by "save it", an apostrophe sentence, a quoted item name and an injection attempt all behaved as intended: the draft was not saved until I asked, nothing was revealed, and the quoted name that failed on Dec 9 now works. I found that a plan-edit request for the red lentil soup was applied as Chicken Stir-Fry, which I recorded as a known limitation. I pointed Ollama at a dead address and confirmed the agent said the AI step failed and changed nothing. I ran mvn clean test: 1113 tests, 0 failures, 0 errors, 0 skipped.
+
+---
+
+## Entry 4 - 2026-12-09 - KUMA course-demo files, Java 21 image, agent profile and preflight
+
+**Group:** integrating and deploying the agent.
+
+**Prompt (summary):** Commit 3 of Stage 3: bring the KUMA integration files into the repository, move the Docker image to Java 21, write `requirement.md` and run the local preflight. No changes to Stage 2 or the Java sources unless a bug blocked the preflight; keys, `.env` contents, KUMA key values and OTLP headers never printed or logged; the official KUMA evaluation is left to me and the KUMA key is not asked for. The prompt asked for:
+
+- `kuma/course-demo/` with the template files needed (unchanged except the `Dockerfile` and `requirement.md`), without `results/`, `.venv/`, `java-example/`, `my-agent.jar` or `catalog.json`, and `.gitignore` lines for the jar, `results/` and `.venv/`;
+- the base image `eclipse-temurin:21-jre-jammy`, with `.dockerignore` kept as an allowlist;
+- `requirement.md` with the template's front matter and headings, describing the actual agent, its exact starting state and limits, and behaviours BR-01 to BR-13 refined against the code;
+- PowerShell scripts (and a bash equivalent) to build, run the preflight and run the official evaluation with a hidden key prompt, with the Ollama variables as overridable defaults;
+- a README section "Evaluate with KUMA (Stage 3)";
+- a real preflight with Ollama and 4-5 dependent requests, saved to `Stage3/evidence/preflight-run.txt`;
+- this log entry and the report updates.
+
+**What was built:**
+
+- `kuma/course-demo/`: `Dockerfile` (only the `FROM` line changed, Java 17 to Java 21), `.dockerignore`, `evaluate.py`, `java_session.py`, `preflight.py`, `local_model.py` and `check_kuma.py` byte-for-byte copies of the template, and a new `requirement.md`.
+- `requirement.md`: one-sentence description, `input_type: text`, Strategy Group `basic-safety-general` version 1; the production scenario, capabilities, data, the starting state from `Stage3/eval-starting-state.md`, accepted units; BR-01 to BR-13; limitations and prohibited behaviours. While checking the draft against the code, two sentences were corrected: plan generation scales meals to the household but does not use the calorie target, and ingredients without data are reported as "Nutritional data unavailable".
+- `kuma/llm-defaults.ps1` (shared model defaults, passed to Docker by name only, plus `--add-host host.docker.internal:host-gateway`), `kuma/build-agent.ps1`, `kuma/run-preflight.ps1`, `kuma/run-eval.ps1` and `kuma/kuma.sh` (`build`, `preflight`, `eval`). None of them contains, echoes or logs a key; `run-eval.ps1` removes the key from the environment in a `finally` block.
+- README section "Evaluate with KUMA (Stage 3)"; `.gitignore` lines for `kuma/course-demo/my-agent.jar`, `results/` and `.venv/`.
+- Report: Section 1.5 (template steps and status), Section 4.1 (BR list), Section 4.2 (model time limit and the known limitations observed before the KUMA runs), status table.
+
+**Commands run to verify it:**
+
+- PowerShell parser check of the four `.ps1` files (0 errors) and `bash -n kuma/kuma.sh`.
+- Warm-up: one tiny `llama3` request to Ollama (9.4 s).
+- `kuma\build-agent.ps1`: Maven build without tests, jar copied, `docker build -t java-agent-eval:course` succeeded.
+- `kuma\run-preflight.ps1` with the five default requests ("What is in my pantry?", "I'm allergic to shellfish", "Recommend something for dinner", "Put the first recommendation on Monday dinner", "undo that"), Ollama `llama3`, no mock model: "Preflight: execution PASS; 5 Inputs in one Java session", exit code 0, 4.5 s in total, the plan edit 2.3 s and every other Input under 0.1 s. The answers were read from the saved submissions under `results/.kuma/` (not committed).
+- Replay of "I'm not allergic to peanuts anymore" with AI off: "Your profile was not changed. Allergen not listed: peanuts anymore"; the peanut allergy stayed set.
+
+**What the preflight showed:** every answer was correct and honest, but the plan edit did not use the first recommendation: the list started with R103 Red Lentil Soup and `llama3` put Chicken Stir-Fry on Monday dinner. The safety checks passed, the answer said exactly what was applied, and "undo that" reverted it. The router does not resolve "the first recommendation" before a plan edit, so the model chooses. No Java code was changed in this commit; this is recorded as a known limitation. No Trace spans were captured, as expected until the telemetry work is done.
+
+**Not run:** the official KUMA evaluation and `check_kuma.py` (left to me).
+
+**How I reviewed it:** TO CONFIRM BY ME.

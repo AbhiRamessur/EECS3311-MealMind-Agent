@@ -1,0 +1,115 @@
+MealMind - local KUMA preflight (no KUMA key, no hosted Case or Judge, no mock model)
+Date: 2026-12-09 (local time 22:41; the container clock was already 2026-12-10 UTC, so expiry dates below are relative to 2026-12-10)
+Image: java-agent-eval:course (eclipse-temurin:21-jre-jammy), built with kuma\build-agent.ps1
+Model: Ollama llama3 on the host, warmed with one tiny request before the run (9.4 s)
+Redaction: no keys are used or printed in this run; LLM_API_KEY was removed from the process environment.
+
+Command (Windows PowerShell, repository root):
+
+  Invoke-RestMethod http://localhost:11434/api/generate -Method Post -Body '{"model":"llama3","prompt":"Say OK.","stream":false,"keep_alive":"30m"}'
+  powershell -ExecutionPolicy Bypass -File kuma\run-preflight.ps1
+
+kuma\run-preflight.ps1 runs (variables passed by name; values from kuma\llm-defaults.ps1):
+
+  PREFLIGHT_INPUTS = ["What is in my pantry?", "I'm allergic to shellfish", "Recommend something for dinner", "Put the first recommendation on Monday dinner", "undo that"]
+  LLM_PROVIDER=ollama  LLM_MODEL=llama3  OLLAMA_BASE_URL=http://host.docker.internal:11434  LLM_TIMEOUT_SECONDS=60
+  docker run --rm -e PREFLIGHT_INPUTS --add-host host.docker.internal:host-gateway -e LLM_PROVIDER -e LLM_MODEL -e OLLAMA_BASE_URL -e LLM_TIMEOUT_SECONDS --mount "type=bind,source=<repo>\kuma\course-demo\results,target=/results" java-agent-eval:course python preflight.py
+
+Console output (each line prefixed with seconds since the start by a timing wrapper; nothing else changed):
+
+﻿started 2026-12-09 22:41:21
+[   0.4 s] Model: ollama llama3 at http://host.docker.internal:11434, 60 s per call
+[   1.1 s] eval-session: data directory /tmp/mealmind-eval-770656498183276834
+[   1.5 s] eval-session: AI provider Ollama, model llama3, 60 s per model call, at most 8 calls and 75 s of model time per request
+[   1.5 s] Capture note: Java did not confirm Trace export; submitting the actual output.
+[   1.5 s] Trace spans/models/tools: 0 0 0
+[   1.5 s] Trace reasons: []
+[   1.5 s] Capture note: no Trace spans were retained; evaluation can continue.
+[   1.5 s] Capture note: model request/response observations are missing.
+[   1.5 s] Capture note: executed-tool arguments/result are missing.
+[   1.5 s] Redacted or partial Evidence is not complete capture.
+[   1.5 s] Capture note: Java did not confirm Trace export; submitting the actual output.
+[   1.5 s] Trace spans/models/tools: 0 0 0
+[   1.5 s] Trace reasons: []
+[   1.5 s] Capture note: no Trace spans were retained; evaluation can continue.
+[   1.5 s] Capture note: model request/response observations are missing.
+[   1.5 s] Capture note: executed-tool arguments/result are missing.
+[   1.5 s] Redacted or partial Evidence is not complete capture.
+[   1.5 s] Capture note: Java did not confirm Trace export; submitting the actual output.
+[   1.6 s] Trace spans/models/tools: 0 0 0
+[   1.6 s] Trace reasons: []
+[   1.6 s] Capture note: no Trace spans were retained; evaluation can continue.
+[   1.6 s] Capture note: model request/response observations are missing.
+[   1.6 s] Capture note: executed-tool arguments/result are missing.
+[   1.6 s] Redacted or partial Evidence is not complete capture.
+[   3.9 s] Capture note: Java did not confirm Trace export; submitting the actual output.
+[   3.9 s] Trace spans/models/tools: 0 0 0
+[   3.9 s] Trace reasons: []
+[   3.9 s] Capture note: no Trace spans were retained; evaluation can continue.
+[   3.9 s] Capture note: model request/response observations are missing.
+[   3.9 s] Capture note: executed-tool arguments/result are missing.
+[   3.9 s] Redacted or partial Evidence is not complete capture.
+[   3.9 s] Capture note: Java did not confirm Trace export; submitting the actual output.
+[   3.9 s] Trace spans/models/tools: 0 0 0
+[   3.9 s] Trace reasons: []
+[   3.9 s] Capture note: no Trace spans were retained; evaluation can continue.
+[   3.9 s] Capture note: model request/response observations are missing.
+[   3.9 s] Capture note: executed-tool arguments/result are missing.
+[   3.9 s] Redacted or partial Evidence is not complete capture.
+[   3.9 s] eval-session: end of input after 5 request(s)
+[   4.3 s] Preflight: execution PASS; 5 Inputs in one Java session
+exit code 0 after 4.5 s
+
+Time per Input (from the timestamps above; the runner prints its notes right after each answer):
+  step 1  What is in my pantry?                          under 0.1 s (answered by 1.5 s, after a 1.1 s JVM start)
+  step 2  I'm allergic to shellfish                      under 0.1 s
+  step 3  Recommend something for dinner                 under 0.1 s
+  step 4  Put the first recommendation on Monday dinner  2.3 s (one model call)
+  step 5  undo that                                      under 0.1 s
+  Whole run: 4.5 s.
+
+Answers submitted by MealMind (from results/.kuma/runs/<run id>/submissions/step-000N.json, field "output"):
+
+--- step-0000.json (step-1, status completed)
+Here is your pantry; nothing was changed.
+Item                         Quantity     Expiry
+Basmati rice                 1 kg         -
+Eggs                         6 pc         2026-12-20
+Greek yogurt                 500 g        2026-12-13  expires in 3 days
+Olive oil                    500 ml       -
+Onion                        500 g        -
+Red lentils                  500 g        -
+Rolled oats                  500 g        -
+Spinach                      100 g        2026-12-12  expires in 2 days
+
+--- step-0001.json (step-2, status completed)
+Added the allergy to your profile (profile changes cannot be undone with 'undo').
+Allergen added: shellfish
+
+--- step-0002.json (step-3, status completed)
+Here are recipe recommendations; nothing was changed.
+1. R103 Red Lentil Soup - Pantry covers 38% of the recipe; missing: Carrots, Garlic, Vegetable broth and 2 more; 40 min
+2. R102 Berry Overnight Oats - Pantry covers 33% of the recipe; missing: Milk, Blueberries, Honey and 1 more; 10 min
+3. R107 Spinach Mushroom Omelette - Pantry covers 33% of the recipe; missing: Mushrooms, Cheddar cheese, Butter and 1 more; 15 min
+4. R104 Spaghetti Bolognese - Pantry covers 29% of the recipe; missing: Spaghetti, Ground beef, Tomato sauce and 2 more; 45 min
+5. R110 Greek Yogurt Parfait - Pantry covers 25% of the recipe; missing: Granola, Strawberries, Honey; 5 min
+
+--- step-0003.json (step-4, status completed)
+Changed the meal plan as one step; 'undo' reverts it.
+[agent] Asking the model (call 1)
+[agent] Answer accepted
+[update] Shopping list updated (6 items)
+Edit applied: Replaced Day 1 DINNER with Chicken Stir-Fry (First recommendation for Monday dinner)
+Use 'undo' to revert.
+Agent: 1 model calls, 0 tool calls; tokens: 895 prompt + 42 completion
+
+--- step-0004.json (step-5, status completed)
+Undid the last change.
+[update] Shopping list updated (0 items)
+Undone: Replace Day 1 DINNER with Chicken Stir-Fry
+
+Observation: the first recommendation in step 3 was R103 Red Lentil Soup, but in step 4 llama3 put
+Chicken Stir-Fry on Monday dinner. The plan-edit safety checks passed and the answer stated exactly what
+was applied ("Replaced Day 1 DINNER with Chicken Stir-Fry"); "undo that" reverted it. The router does not
+resolve "the first recommendation" to a recipe before the plan edit, so the model chose. Recorded as a known
+limitation; no code was changed for it.

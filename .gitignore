@@ -40,3 +40,7 @@ results/
 my-agent.jar
 # Python bytecode from tools/
 __pycache__/
+# KUMA course-demo copy: the built jar, run results and the Python virtual environment stay local
+kuma/course-demo/my-agent.jar
+kuma/course-demo/results/
+kuma/course-demo/.venv/
