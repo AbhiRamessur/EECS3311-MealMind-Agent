@@ -1,11 +1,15 @@
 package com.mealmind.eval;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mealmind.app.ApplicationContext;
 import com.mealmind.cli.CLIHandler;
 import com.mealmind.llm.LlmErrorKind;
 import com.mealmind.llm.LlmException;
 import com.mealmind.model.Recipe;
 import com.mealmind.model.Unit;
+import com.mealmind.telemetry.ToolSpans;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -138,6 +142,9 @@ public final class EvalRouter {
             return new Route(intent, List.of(), reply);
         }
     }
+
+    /** Writes the arguments recorded on the router's tool spans. */
+    private static final ObjectMapper TOOL_JSON = new ObjectMapper();
 
     /** What this mode can do, used in the help and "not supported" answers. */
     public static final String CAPABILITIES = "I can: show the pantry; add or remove a pantry item; show the profile;"
@@ -942,9 +949,33 @@ public final class EvalRouter {
     // ---- running and answering ----
 
     private String run(List<String> command) {
-        buffer.reset();
-        handler.handleTokens(command);
-        return buffer.toString(StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
+        // Every action the router runs is recorded as an execute_tool span (a no-op outside --eval-session), so
+        // deterministic steps have tool evidence too. The span records the command words and the command output.
+        return ToolSpans.record(toolName(command), commandArguments(command), () -> {
+            buffer.reset();
+            handler.handleTokens(command);
+            return buffer.toString(StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
+        }, output -> new ToolSpans.Outcome(!output.startsWith("Error") && !output.contains("\nError"), output));
+    }
+
+    /** The span's tool name: the command and its sub-command, for example {@code mealmind_pantry_add}. */
+    static String toolName(List<String> command) {
+        StringBuilder name = new StringBuilder("mealmind");
+        for (int i = 0; i < Math.min(2, command.size()); i++) {
+            String word = command.get(i);
+            if (!word.matches("[a-z]+")) {
+                break;
+            }
+            name.append('_').append(word);
+        }
+        return name.toString();
+    }
+
+    private static String commandArguments(List<String> command) {
+        ObjectNode node = TOOL_JSON.createObjectNode();
+        ArrayNode words = node.putArray("command");
+        command.forEach(words::add);
+        return node.toString();
     }
 
     private boolean aiAvailable() {

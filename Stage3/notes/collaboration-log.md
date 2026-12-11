@@ -174,3 +174,49 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 **Not run:** the official KUMA evaluation and `check_kuma.py` (left to me).
 
 **How I reviewed it:** TO CONFIRM BY ME.
+
+---
+
+## Entry 5 - 2026-12-10 - OpenTelemetry spans for model and tool calls
+
+**Group:** integrating and deploying the agent.
+
+**Prompt (summary):** Commit 4 of Stage 3: add minimal OpenTelemetry tracing so KUMA receives model and tool evidence, without changing agent behaviour and without fixing the plan-edit recipe choice. No changes to Stage 2; keys, `.env` contents, OTLP headers and tokens never printed or logged; the official evaluation is left to me. The prompt asked for:
+
+- `opentelemetry-sdk` and `opentelemetry-exporter-otlp` 1.68.0 with the JDK HTTP sender and without the OkHttp sender, `opentelemetry-sdk-testing` for tests, and no `openai-java` or instrumentation library;
+- the template's `EvalTrace` ported to Jackson, keeping its strict settings check and its delivery check for `telemetry_export_ok`, with settings taken only from each Input's `otlp` object;
+- one trace per Input: an `invoke_agent mealmind` span, model spans from a tracing decorator around the LLM client with the template bridge's message format passed through `Redactor`, and `execute_tool` spans for agent tool calls and for every action the eval router runs, with recorded strings capped;
+- context propagation into the worker thread, spans ended and flushed before the answer even on timeout or error, and a no-op tracer outside eval mode;
+- tests with an in-memory exporter, all existing tests unchanged, and a real preflight compared with the one before tracing.
+
+**What was built:**
+
+- `pom.xml`: the four OpenTelemetry artifacts at 1.68.0 (OkHttp sender excluded). The runtime tree adds only the OTel API, context, common, SDK (trace, metrics, logs), the OTLP exporter and the JDK sender; no OkHttp or Kotlin classes are in the jar. The shaded jar stays Java 21 and grew from 3.04 MB to 4.46 MB.
+- `com.mealmind.telemetry`:
+  - `Tracing`: the current request's tracer, the no-op tracer by default, and the recording rule: `Redactor`, then the request's secret values in any letter case, then a cap of 8192 characters with a truncation marker.
+  - `TracingLlmClient`: a `chat <model>` span per model call with `gen_ai.input.messages` and `gen_ai.output.messages`.
+  - `ToolSpans`: `execute_tool <name>` spans with arguments and result.
+- `EvalTrace`: the port, with a checked exporter that remembers every export and a `delivered()` check after a flush. The token is used only as the exporter's header and registered as a secret.
+- `EvalSession`: per Input, the settings check, the trace, the agent span made current in the worker thread through `Context.wrap`, then end, flush, delivery check and close before the answer line; the model client is wrapped in `TracingLlmClient`; the SDK's logging is off in this mode.
+- `EvalRouter.run` and `ToolManager.execute`: wrapped in tool spans; `EvalLlmBudget` keeps the trace context on its pool thread. Answers are unchanged.
+- Tests: `TracingTest` (10) and `EvalTelemetryTest` (9). Total: 1132 tests in 150 classes, all passing, with no existing test changed.
+
+**Problems found while building it:**
+
+- A test typed the OTLP token into an Input as a pantry item name. The router capitalises item names, so the exact-match redaction missed the token in the tool span. Secret redaction is now case-insensitive.
+- The first traced preflight passed and confirmed export, but KUMA reported `trace_attribute_not_allowlisted` on every Input. The saved evidence showed it had dropped `gen_ai.agent.name`, `gen_ai.conversation.id`, `gen_ai.request.temperature`, `gen_ai.request.max_tokens` and `gen_ai.output.type`. They are not needed, so they were removed.
+
+**Commands run to verify it:**
+
+- `mvn dependency:tree -Dscope=runtime`; `mvn clean package`: 1132 tests, 0 failures, 0 errors, 0 skipped; a listing of the jar for OkHttp and Kotlin classes (none).
+- After starting Docker Desktop and Ollama and warming `llama3`: `kuma\build-agent.ps1`, then `kuma\run-preflight.ps1` with the same five requests as `Stage3/evidence/preflight-run.txt`. Result: "Preflight: execution PASS; 5 Inputs in one Java session", exit code 0, 5.1 s in total.
+  - Spans/models/tools: 2 0 1 for the four rule-based Inputs and 3 1 1 for the plan edit.
+  - Export confirmed for all 5 Inputs; model input and output "present"; tool arguments and result "present"; no trace reasons; no dropped attributes.
+  - The plan edit took 2.0 s (2.3 s before tracing); the other Inputs about 0.1 s.
+  - The answers were identical to the run before tracing, including the known plan-edit limitation.
+  - A search of the saved run for "Authorization" and "Bearer " found nothing.
+  - Output saved to `Stage3/evidence/preflight-run-with-telemetry.txt`.
+
+**Not verified:** export to the hosted KUMA endpoint and the official evaluation (left to me); flushing after a real timeout (the code ends and flushes the spans in a `finally` block, but no test triggers a session timeout).
+
+**How I reviewed it:** TO CONFIRM BY ME.

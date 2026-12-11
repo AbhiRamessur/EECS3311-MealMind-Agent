@@ -20,6 +20,8 @@
         <javafx.version>21.0.5</javafx.version>
         <junit.version>5.11.3</junit.version>
         <jackson.version>2.18.2</jackson.version>
+        <!-- OpenTelemetry version tested with the KUMA course template. -->
+        <opentelemetry.version>1.68.0</opentelemetry.version>
 
         <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
         <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
@@ -58,9 +60,39 @@
             <version>${jackson.version}</version>
         </dependency>
 
+        <!-- OpenTelemetry for the KUMA evaluation (the eval-session mode): spans for model and tool calls, exported over
+             OTLP/HTTP with the JDK HTTP client. The OkHttp sender is excluded so OkHttp and Kotlin stay out of
+             the jar. Outside that mode no exporter is created and the no-op tracer is used. -->
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk</artifactId>
+            <version>${opentelemetry.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-otlp</artifactId>
+            <version>${opentelemetry.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.opentelemetry</groupId>
+                    <artifactId>opentelemetry-exporter-sender-okhttp</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-exporter-sender-jdk</artifactId>
+            <version>${opentelemetry.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.opentelemetry</groupId>
+            <artifactId>opentelemetry-sdk-testing</artifactId>
+            <version>${opentelemetry.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

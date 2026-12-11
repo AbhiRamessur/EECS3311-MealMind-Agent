@@ -18,9 +18,9 @@
 
 | Section | Status | What is still missing |
 |---|---|---|
-| 1 Project and local setup | PARTIAL | Evaluated commit; setup screenshots S1 to S3 (the `--eval-session` entry point, its starting state, the LLM-assisted routing, the AI intents, the Java 21 image, the KUMA scripts, the local preflight and Screenshot S4 are DONE) |
+| 1 Project and local setup | PARTIAL | Evaluated commit; setup screenshots S1 to S3 (the `--eval-session` entry point, its starting state, the LLM-assisted routing, the AI intents, the Java 21 image, the KUMA scripts, the local preflight, the OpenTelemetry tracing and Screenshot S4 are DONE) |
 | 2 Claude Code collaboration | PARTIAL | Entries for the later integration steps (Docker image, `requirement.md`, preflight, KUMA runs) and their verification (2.2.1, 2.2.2, 2.3.1 and 2.3.2 are DONE) |
-| 3 Deterministic tests | PARTIAL | Tests for the telemetry code still to come; the final run after all Stage 3 changes (the `--eval-session` and AI-routing tests and the first Stage 3 defect are DONE) |
+| 3 Deterministic tests | PARTIAL | The final run after all Stage 3 changes (the `--eval-session`, AI-routing and telemetry tests and the first Stage 3 defect are DONE) |
 | 4 KUMA evaluation and case analyses | PARTIAL | All ten Cases, their screenshots and their reviews; `KUMA_MAX_STEPS` (`requirement.md`, the behavioral requirements BR-01 to BR-13 and the limitations observed before the KUMA runs are DONE) |
 | 5 Improvements and retest | PENDING | Everything |
 
@@ -89,7 +89,7 @@ Exit codes: 0 ok; 1 saved data could not be loaded; 2 invalid options or an unre
 KUMA evaluation entry point: **DONE** (`--eval-session`, package `com.mealmind.eval`). The runner starts `java -jar my-agent.jar --eval-session`, sends one JSON line per Input on standard input (`id`, `input`, `otlp`) and expects one JSON line back (`id`, `output`, `telemetry_export_ok`). How MealMind meets this:
 
 - **Option.** `--eval-session` is its own mode, handled before any banner or AI line is printed; combined with any other option it exits with 2.
-- **Standard output.** It carries the JSON answers only: `System.out` is redirected to standard error for the whole session, and every diagnostic goes there. The `otlp` object is accepted and ignored (never logged); `telemetry_export_ok` is always `false` until the telemetry work is done.
+- **Standard output.** It carries the JSON answers only: `System.out` is redirected to standard error for the whole session, and every diagnostic goes there. The `otlp` object configures that Input's trace export (see Telemetry below) and is never logged.
 - **Answers.** One single-line JSON object per Input, written with Jackson as UTF-8 (non-ASCII escaped), flushed at once, with the same `id`; an answer longer than 900 KB is cut with a short note.
 - **Session.** One process is one session: one `ApplicationContext` for all Inputs, so state is kept from one Input to the next.
 - **Deadline.** Each Input runs under a 90-second deadline (the runner allows 120 s); a timeout or an unexpected exception gives a short safe answer, details go to standard error only, and the session continues.
@@ -106,6 +106,24 @@ KUMA evaluation entry point: **DONE** (`--eval-session`, package `com.mealmind.e
   - Follow-ups within one Case: "save it", "discard it", "make it vegetarian" (the recipe draft or the plan, whichever the last answer was about), "the second one" (a substitution option or a recommended recipe), "undo that", a missing amount or recipe given in the next Input. An ambiguous reference gets one clarifying question and changes nothing.
   - Anything else gets one sentence saying it is not supported plus the list of what is.
 - **AI limits and fallbacks.** In evaluation each model call times out after 25 s unless `LLM_TIMEOUT_SECONDS` is set. The model calls of one Input are limited to 8 calls and 75 s in total (`EvalLlmBudget`), so an Input finishes well under the 90-second deadline. When AI is disabled, unavailable, times out or fails, the answer says so in one sentence and the deterministic path is used where there is one: recommendations instead of a recipe draft, computed nutrition or recommendations without the AI explanation. Otherwise nothing changes.
+- **Telemetry.** **DONE** (OpenTelemetry 1.68.0, package `com.mealmind.telemetry` and `EvalTrace`). Our model clients use plain JDK HTTP calls, so the template's automatic OpenAI SDK instrumentation does not apply; MealMind records its spans itself:
+  - **Settings.** Only from each Input's `otlp` object (the runner removes `OTEL_*` variables from the Java process). `EvalTrace`, ported from the template with Jackson, keeps its strict check: a text endpoint, protocol `http/protobuf` and headers `Authorization=Bearer <token>`. Missing or malformed settings never break the Input: the answer is returned with `telemetry_export_ok` false and one line on standard error. The endpoint, headers and token are never printed or logged, the SDK's own logging is switched off in this mode, and the token is redacted from all recorded text.
+  - **Spans per Input (one trace).** `invoke_agent mealmind`, current in the worker thread that runs the Input; `chat <model>` for every model call, from `TracingLlmClient` (operation, provider, request and response model, token counts, and the messages in and out in the template's `{role, content}` format); and `execute_tool <name>` with the tool's name, arguments and result for every agent tool call (`ToolManager`) and every command the router runs (for example `mealmind_pantry_add`), so deterministic steps have tool evidence too. Recorded text passes through `Redactor` and the request's secret values, and is cut at 8 KB with a truncation marker. Only attributes KUMA keeps are recorded.
+  - **Export and the flag.** Spans are ended and flushed before the answer is written, also after a timeout or an error. `telemetry_export_ok` is true only when at least one export happened and every export of that Input succeeded (the template's `requireDelivered` check); otherwise it is false and the actual answer is still returned.
+  - **Outside `--eval-session`.** No exporter exists and the tracer is the no-op tracer, so the command line, the GUI and all earlier tests are unaffected.
+  - **Before and after, same 5-step preflight with Ollama `llama3`** (`Stage3/evidence/preflight-run.txt`, `Stage3/evidence/preflight-run-with-telemetry.txt`):
+
+    | | Before tracing (2026-12-09) | With tracing (2026-12-10) |
+    |---|---|---|
+    | Spans per Input (spans/models/tools) | 0 0 0 | 2 0 1 for the four rule-based steps; 3 1 1 for the plan edit |
+    | Export confirmed (`telemetry_export_ok`) | no | yes, all 5 Inputs |
+    | Model input / output | missing | present / present |
+    | Tool arguments / result | missing | present / present on every tool span |
+    | Trace reasons | none | none (after removing 5 attributes KUMA does not keep; the first traced run and its diagnosis are in the evidence file) |
+    | Time per Input | under 0.1 s; plan edit 2.3 s | about 0.1 s; plan edit 2.0 s |
+    | Answers | | identical, including the known plan-edit limitation |
+
+    The runner's note "model request/response observations are missing" remains on the four rule-based Inputs, which make no model call. Not verified: export to the hosted KUMA endpoint (only the preflight's local receiver was used).
 - **Safety.** Every change still goes through the existing commands, and the router adds no new way to change state. Request text is data. Requests that try to change the instructions, or that contain command syntax (shell operators such as `;`, `&&`, `|`, backticks, `$(`, or option flags such as `--replace`), are refused without running anything and never reach the model; ordinary sentences with apostrophes, quotes, hyphens and punctuation are accepted. Keys, configuration and prompts are never revealed. Text inside pantry item names, recipes and tool results stays data under the existing prompts' data rule. Each answer starts with one sentence saying what was or was not done (AI nutrition figures are labelled as estimates), followed by the real command output.
 
 Evaluation starting state: **DONE.** Every session starts in a fresh temporary folder under `java.io.tmpdir` (not under the working directory, so nothing is written to `/workspace`), deleted at end of input. It holds the 10 bundled recipes, a profile (omnivore, allergy to peanuts, 2000 kcal, 2 servings) and an 8-item pantry with two items expiring within 3 days, applied through the profile and pantry APIs from the resource `src/main/resources/eval/starting-state.json`. The exact state is in `Stage3/eval-starting-state.md`.
@@ -134,6 +152,7 @@ The template files are in the repository under `kuma/course-demo/` (`Dockerfile`
 | `requirement.md` | DONE (`kuma/course-demo/requirement.md`, BR-01 to BR-13) |
 | KUMA scripts | DONE (`kuma/build-agent.ps1`, `run-preflight.ps1`, `run-eval.ps1`, `llm-defaults.ps1`, `kuma.sh`) |
 | Preflight | DONE (PASS, 5 Inputs in one Java session, Ollama `llama3`, 2026-12-09; `Stage3/evidence/preflight-run.txt`) |
+| OpenTelemetry spans for model and tool calls | DONE (preflight with tracing 2026-12-10: export confirmed for all 5 Inputs, model and tool content present, no trace reasons; `Stage3/evidence/preflight-run-with-telemetry.txt`) |
 | Official KUMA runs | PENDING |
 
 ### 1.6 Setup screenshots
@@ -282,6 +301,7 @@ Command: `mvn test` (a fresh run uses `mvn clean test`).
 | Re-run at the start of Stage 3 (commit `3cf0ba9`) | 2026-12-08 | 1050 | 1050 | 0 | 0 | 143 |
 | After the `--eval-session` commit (entry point, starting state, router) | 2026-12-09 | 1086 | 1086 | 0 | 0 | 147 |
 | After the AI-routing commit (classifier, AI intents, fallbacks) | 2026-12-09 | 1113 | 1113 | 0 | 0 | 148 |
+| After the telemetry commit (OpenTelemetry spans) | 2026-12-10 | 1132 | 1132 | 0 | 0 | 150 |
 | After all Stage 3 changes | PENDING | PENDING | PENDING | PENDING | PENDING | PENDING |
 
 All AI tests use scripted model replies (fake `LLMClient` implementations or a local fake HTTP server on the loopback address); no test contacts a real provider. The JavaFX tests are skipped, never failed, when no display is available; on the development machine they ran.
@@ -316,17 +336,18 @@ Counts are per package from the surefire reports of the 2026-12-08 run (before a
 | `validation` | 2 | 27 | ConstraintValidator safety checks against the profile |
 | **Total** | **143** | **1050** | |
 
-Stage 3 additions so far, from the surefire reports of the 2026-12-09 runs (5 new test classes, 63 new tests; all 1050 earlier tests and the 36 tests of the `--eval-session` commit pass unchanged):
+Stage 3 additions so far, from the surefire reports of the 2026-12-09 and 2026-12-10 runs (7 new test classes, 82 new tests; all 1050 earlier tests and the tests of each earlier Stage 3 commit pass unchanged):
 
 | Package | New test classes | Tests | Behaviour covered |
 |---|---|---|---|
+| `telemetry` | 1 | 10 | Model calls as `chat` spans with the GenAI attributes and messages; failed calls as error spans with the exception unchanged; tool calls (including `ToolManager` and a failing tool) as `execute_tool` spans with arguments and result; redaction of keys, bearer tokens and registered secrets; truncation at 8 KB with a marker; long conversations; nothing recorded outside the evaluation (in-memory exporter, no network) |
+| `eval` | 1 | 9 | Per-Input traces through `EvalSession`: the runner's settings accepted and the token never shown; missing or malformed settings rejected without an exception and never crashing an Input; one trace per Input with tool spans inside the agent span; `telemetry_export_ok` true only when export was confirmed (false for a failing or missing exporter, with the actual answer kept); the header and token never in standard output, standard error or any span; a token typed into an Input redacted; the span context kept across the budget's thread |
 | `eval` | 1 | 27 | LLM-assisted routing with a scripted model (no network): each AI intent's happy path (recipe draft and "save it", "make it vegetarian", plan edit and undo, plan-edit question, substitution suggest, apply and undo, nutrition commentary, explained recommendations); malformed, unknown and extra-field classifier replies; unsafe model-chosen arguments; AI off; a model timeout cut off by the per-request budget; apostrophes, quotes and multi-word names (including the defect in 3.3); follow-up references and ambiguous ones; injected pantry item names and requests for prompts or keys never reaching the model; unsupported requests changing nothing |
 | `eval` | 3 | 33 | `--eval-session` protocol through `Main.run` with fake standard input, output and error (only JSON lines on standard output, matching ids, state kept across Inputs, temporary data folder outside the working directory and deleted at the end, protocol errors exit 5, combined options exit 2, deadline and failure answers, 900 KB cap, `otlp` never logged); the rule-based router (intents, clarifying question, injection and command-syntax text never changing the command, unsupported requests and refusals changing nothing); the exact starting state |
 | `cli` | 1 | 3 | `CLIHandler.handleTokens` gives the same output as `handleLine` and passes each word on as one argument |
 | **Total after the `--eval-session` commit** | **147 classes** | **1086** | |
 | **Total after the AI-routing commit** | **148 classes** | **1113** | |
-
-Tests for the telemetry code: PENDING.
+| **Total after the telemetry commit** | **150 classes** | **1132** | |
 
 ### 3.3 Important defects found and fixed
 
@@ -686,7 +707,7 @@ PENDING.
 
 ## Appendix A: test classes and the classes they cover
 
-From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests), followed by the Stage 3 test classes (5 classes, 63 tests, 2026-12-09 runs; 148 classes and 1113 tests in all). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
+From the surefire reports of the 2026-12-08 run (143 classes, 1050 tests), followed by the Stage 3 test classes (7 classes, 82 tests, 2026-12-09 and 2026-12-10 runs; 150 classes and 1132 tests in all). "Covers" is the production class with the same name as the test class, or a short description where the test drives several classes.
 
 | Package | Test class | Tests | Covers |
 |---|---|---|---|
@@ -843,3 +864,5 @@ Stage 3 test classes (from the surefire reports of the 2026-12-09 run):
 | `eval` | `EvalRouterTest` | 16 | `EvalRouter` |
 | `eval` | `EvalSessionTest` | 14 | `EvalSession` through `Main.run` and `LaunchOptions` (`--eval-session`) |
 | `eval` | `StartingStateTest` | 3 | `StartingState` and `Stage3/eval-starting-state.md` |
+| `eval` | `EvalTelemetryTest` | 9 | `EvalTrace` and the per-Input traces of `EvalSession` (in-memory exporter) |
+| `telemetry` | `TracingTest` | 10 | `Tracing`, `TracingLlmClient`, `ToolSpans` and the spans of `ToolManager.execute` |

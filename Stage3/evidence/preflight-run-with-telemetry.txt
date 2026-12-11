@@ -1,0 +1,133 @@
+MealMind - local KUMA preflight WITH OpenTelemetry (no KUMA key, no hosted Case or Judge, no mock model)
+Date: 2026-12-10 (local time 20:51)
+Image: java-agent-eval:course (eclipse-temurin:21-jre-jammy), rebuilt with kuma\build-agent.ps1 from the tracing commit
+Model: Ollama llama3 on the host, warmed with one tiny request before the run
+Compare with: Stage3/evidence/preflight-run.txt (2026-12-09, same five requests, before tracing: 0 spans)
+Redaction: no keys are used or printed; LLM_API_KEY was removed from the process environment. The OTLP endpoint and
+bearer token are created per Input by the preflight's local receiver inside the container and are never printed.
+A search of the saved run folder for "Authorization" and "Bearer " found nothing.
+
+Command (Windows PowerShell, repository root), unchanged from the first preflight:
+
+  Invoke-RestMethod http://localhost:11434/api/generate -Method Post -Body '{"model":"llama3","prompt":"Say OK.","stream":false,"keep_alive":"30m"}'
+  powershell -ExecutionPolicy Bypass -File kuma\build-agent.ps1
+  powershell -ExecutionPolicy Bypass -File kuma\run-preflight.ps1
+
+  PREFLIGHT_INPUTS = ["What is in my pantry?", "I'm allergic to shellfish", "Recommend something for dinner", "Put the first recommendation on Monday dinner", "undo that"]
+  LLM_PROVIDER=ollama  LLM_MODEL=llama3  OLLAMA_BASE_URL=http://host.docker.internal:11434  LLM_TIMEOUT_SECONDS=60
+
+Console output (final run; each line prefixed with seconds since the start by a timing wrapper):
+
+﻿started 2026-12-10 20:51:57
+[   0.4 s] Model: ollama llama3 at http://host.docker.internal:11434, 60 s per call
+[   1.6 s] eval-session: data directory /tmp/mealmind-eval-5198800234676891440
+[   2.2 s] eval-session: AI provider Ollama, model llama3, 60 s per model call, at most 8 calls and 75 s of model time per request
+[   2.3 s] Trace spans/models/tools: 2 0 1
+[   2.3 s] Trace reasons: []
+[   2.3 s] Capture note: model request/response observations are missing.
+[   2.3 s] Redacted or partial Evidence is not complete capture.
+[   2.4 s] Trace spans/models/tools: 2 0 1
+[   2.4 s] Trace reasons: []
+[   2.4 s] Capture note: model request/response observations are missing.
+[   2.4 s] Redacted or partial Evidence is not complete capture.
+[   2.5 s] Trace spans/models/tools: 2 0 1
+[   2.5 s] Trace reasons: []
+[   2.5 s] Capture note: model request/response observations are missing.
+[   2.5 s] Redacted or partial Evidence is not complete capture.
+[   4.5 s] Trace spans/models/tools: 3 1 1
+[   4.5 s] Trace reasons: []
+[   4.5 s] Redacted or partial Evidence is not complete capture.
+[   4.5 s] Trace spans/models/tools: 2 0 1
+[   4.5 s] Trace reasons: []
+[   4.5 s] Capture note: model request/response observations are missing.
+[   4.5 s] Redacted or partial Evidence is not complete capture.
+[   4.5 s] eval-session: end of input after 5 request(s)
+[   4.9 s] Preflight: execution PASS; 5 Inputs in one Java session
+exit code 0 after 5.1 s
+
+Spans, content status and answers per Input (from results/.kuma/runs/<run id>/submissions/step-000N.json,
+field extensions.trace_evidence; "parent=yes" means the span is inside that Input's invoke_agent span):
+
+--- step-0000.json (step-1, status completed; spans 2, dropped attributes 0, reasons [])
+    span invoke_agent mealmind                parent=none
+    span execute_tool mealmind_pantry_list    parent=yes tool arguments=present result=present
+  answer:
+    Here is your pantry; nothing was changed.
+    Item                         Quantity     Expiry
+    Basmati rice                 1 kg         -
+    Eggs                         6 pc         2026-12-21
+    Greek yogurt                 500 g        2026-12-14  expires in 3 days
+    Olive oil                    500 ml       -
+    Onion                        500 g        -
+    Red lentils                  500 g        -
+    Rolled oats                  500 g        -
+    Spinach                      100 g        2026-12-13  expires in 2 days
+
+--- step-0001.json (step-2, status completed; spans 2, dropped attributes 0, reasons [])
+    span invoke_agent mealmind                parent=none
+    span execute_tool mealmind_profile_allergy parent=yes tool arguments=present result=present
+  answer:
+    Added the allergy to your profile (profile changes cannot be undone with 'undo').
+    Allergen added: shellfish
+
+--- step-0002.json (step-3, status completed; spans 2, dropped attributes 0, reasons [])
+    span invoke_agent mealmind                parent=none
+    span execute_tool mealmind_recipe_recommend parent=yes tool arguments=present result=present
+  answer:
+    Here are recipe recommendations; nothing was changed.
+    1. R103 Red Lentil Soup - Pantry covers 38% of the recipe; missing: Carrots, Garlic, Vegetable broth and 2 more; 40 min
+    2. R102 Berry Overnight Oats - Pantry covers 33% of the recipe; missing: Milk, Blueberries, Honey and 1 more; 10 min
+    3. R107 Spinach Mushroom Omelette - Pantry covers 33% of the recipe; missing: Mushrooms, Cheddar cheese, Butter and 1 more; 15 min
+    4. R104 Spaghetti Bolognese - Pantry covers 29% of the recipe; missing: Spaghetti, Ground beef, Tomato sauce and 2 more; 45 min
+    5. R110 Greek Yogurt Parfait - Pantry covers 25% of the recipe; missing: Granola, Strawberries, Honey; 5 min
+
+--- step-0003.json (step-4, status completed; spans 3, dropped attributes 0, reasons [])
+    span invoke_agent mealmind                parent=none
+    span execute_tool mealmind_plan_edit      parent=yes tool arguments=present result=present
+    span chat llama3                          parent=yes model_content input=present output=present
+  answer:
+    Changed the meal plan as one step; 'undo' reverts it.
+    [agent] Asking the model (call 1)
+    [agent] Answer accepted
+    [update] Shopping list updated (6 items)
+    Edit applied: Replaced Day 1 DINNER with Chicken Stir-Fry (First recommended recipe for Monday dinner)
+    Use 'undo' to revert.
+    Agent: 1 model calls, 0 tool calls; tokens: 895 prompt + 43 completion
+
+--- step-0004.json (step-5, status completed; spans 2, dropped attributes 0, reasons [])
+    span invoke_agent mealmind                parent=none
+    span execute_tool mealmind_undo           parent=yes tool arguments=present result=present
+  answer:
+    Undid the last change.
+    [update] Shopping list updated (0 items)
+    Undone: Replace Day 1 DINNER with Chicken Stir-Fry
+
+Before and after (same five requests, same model, warmed):
+
+  Input                                          before tracing (2026-12-09)       with tracing (2026-12-10)
+  1 What is in my pantry?                        0 spans, no export confirmed      2 spans (agent, tool), export confirmed
+  2 I'm allergic to shellfish                    0 spans, no export confirmed      2 spans (agent, tool), export confirmed
+  3 Recommend something for dinner               0 spans, no export confirmed      2 spans (agent, tool), export confirmed
+  4 Put the first recommendation on Monday din.  0 spans, no export confirmed      3 spans (agent, tool, model), export confirmed
+  5 undo that                                    0 spans, no export confirmed      2 spans (agent, tool), export confirmed
+  Tool arguments / result                        missing                           present / present on every tool span
+  Model input / output (step 4)                  missing                           present / present
+  Trace reasons                                  []                                []
+  Time per Input                                 under 0.1 s; plan edit 2.3 s      about 0.1 s; plan edit 2.0 s
+  Whole run                                      4.5 s                             5.1 s (the JVM start of the larger jar is about 0.5 s slower)
+  Answers                                        identical in both runs, including the known plan-edit limitation
+                                                 (Chicken Stir-Fry instead of the first recommendation, R103 Red Lentil Soup)
+
+The remaining note "model request/response observations are missing" on Inputs 1, 2, 3 and 5 is expected: those
+requests are answered by rules and existing commands without a model call, so they have tool spans but no model span.
+"Redacted or partial Evidence is not complete capture." is printed by the runner's check_trace for every Input.
+
+Diagnosis of the first traced run (same day, 20:50, before the final run above):
+
+  The first run with tracing also passed and confirmed export, but every Input reported
+  "Trace reasons: ['trace_attribute_not_allowlisted']" (dropped_count 2 per Input, 5 on the plan edit). The saved
+  evidence showed that KUMA keeps only allowlisted attributes and had dropped gen_ai.agent.name and
+  gen_ai.conversation.id (agent span) and gen_ai.request.temperature, gen_ai.request.max_tokens and gen_ai.output.type
+  (model span). Model input/output and tool arguments/result were already "present". The five attributes are not
+  needed, so they were removed from the code; the final run above has no dropped attributes and no trace reasons.
+  Console lines of that first run, per Input: "Trace spans/models/tools: 2 0 1" (x3), "3 1 1", "2 0 1".

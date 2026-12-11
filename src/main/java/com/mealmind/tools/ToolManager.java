@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
+import com.mealmind.telemetry.ToolSpans;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -236,6 +237,14 @@ public final class ToolManager {
      */
     public ToolResult execute(ToolCall call) {
         Objects.requireNonNull(call, "call");
+        // Recorded as an execute_tool span in --eval-session; elsewhere the tracer is a no-op.
+        return ToolSpans.record(call.tool(), call.arguments().toString(), () -> executeChecked(call),
+                result -> new ToolSpans.Outcome(result.ok(),
+                        result.ok() ? result.json()
+                                : ToolJson.MAPPER.createObjectNode().put("error", result.error()).toString()));
+    }
+
+    private ToolResult executeChecked(ToolCall call) {
         executions.incrementAndGet();
         Tool tool = tools.get(call.tool());
         if (tool == null) {

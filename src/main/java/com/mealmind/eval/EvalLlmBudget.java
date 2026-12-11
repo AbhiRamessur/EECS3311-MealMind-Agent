@@ -5,6 +5,7 @@ import com.mealmind.llm.LlmErrorKind;
 import com.mealmind.llm.LlmException;
 import com.mealmind.llm.LlmRequest;
 import com.mealmind.llm.LlmResponse;
+import io.opentelemetry.context.Context;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
@@ -98,7 +99,8 @@ public final class EvalLlmBudget implements LLMClient {
             }
             callsLeft--;
         }
-        Future<LlmResponse> call = caller.submit(() -> delegate.complete(request));
+        // The call runs on a pool thread; it keeps the caller's trace context (the model span).
+        Future<LlmResponse> call = caller.submit(Context.current().wrap(() -> delegate.complete(request)));
         try {
             return call.get(remaining, TimeUnit.NANOSECONDS);
         } catch (TimeoutException e) {
