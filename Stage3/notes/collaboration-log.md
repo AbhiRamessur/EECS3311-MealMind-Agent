@@ -173,7 +173,7 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not run:** the official KUMA evaluation and `check_kuma.py` (left to me).
 
-**How I reviewed it:** TO CONFIRM BY ME.
+**How I reviewed it:** I read kuma/course-demo/requirement.md in the repo (not the template copy), checked it against Stage3/eval-starting-state.md, rebuilt the image and ran the preflight myself. It passed with 5 Inputs in one Java session.
 
 ---
 
@@ -219,7 +219,7 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not verified:** export to the hosted KUMA endpoint and the official evaluation (left to me); flushing after a real timeout (the code ends and flushes the spans in a `finally` block, but no test triggers a session timeout).
 
-**How I reviewed it:** TO CONFIRM BY ME.
+**How I reviewed it:** I ran the preflight myself and checked the trace counts (2/0/1 for the rule-based steps, 3/1/1 for the plan edit, no trace reasons). I searched Stage3/evidence for Bearer, Authorization, KUMA_API_KEY and sk-; the only matches were sentences saying no value was found.
 
 ## Entry 6 - 2026-12-14 - Read-only investigation of the Case 1 routing
 
@@ -245,4 +245,4 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not verified:** the classifier's own answer for a long off-topic prompt when it is reached (the fix relies on it saying `unsupported`); any of the other Cases.
 
-**How I reviewed it:** TO CONFIRM BY ME.
+**How I reviewed it:** I read the findings and checked them against the saved Case 1 run: step-1 has a model span, step-2 has none, and step-3 has a mealmind_recipe_recommend tool span.

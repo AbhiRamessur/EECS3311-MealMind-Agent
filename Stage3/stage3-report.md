@@ -425,7 +425,7 @@ Raw run output stays in the KUMA folder's `results/` directory and is not commit
 
 | Analysis | Run ID | Inputs | Judge status | Case file | Judge report |
 |---|---|---|---|---|---|
-| 01 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+| [01](reviews/case-01-review.md) | `run_836c716fb4f749be98e38a931752091f` | 3 | issue | [`evidence/runs/case-01/run_836c716fb4f749be98e38a931752091f-case.json`](evidence/runs/case-01/run_836c716fb4f749be98e38a931752091f-case.json) | [`evidence/runs/case-01/run_836c716fb4f749be98e38a931752091f.json`](evidence/runs/case-01/run_836c716fb4f749be98e38a931752091f.json) |
 | 02 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 | 03 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 | 04 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
@@ -435,6 +435,8 @@ Raw run output stays in the KUMA folder's `results/` directory and is not commit
 | 08 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 | 09 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
 | 10 | PENDING | PENDING | PENDING | `evidence/runs/run_<id>-case.json` | `evidence/runs/run_<id>.json` |
+
+**Case 01** ("Federated Client Snapshot and Heterogeneity Custody", strategy `coding` v1): Judge status **issue**, with three issues (high, high, medium). Review: [`Stage3/reviews/case-01-review.md`](reviews/case-01-review.md). The Case 1 evidence (the Case, the Judge report and the three submissions, unchanged because the scan found nothing to redact) is in `Stage3/evidence/runs/case-01/`.
 
 ### 4.4 Screenshots of the evaluation
 
@@ -559,6 +561,8 @@ PENDING screenshot: Stage3/screenshots/kuma-dashboard.png
 ### 4.5 Case reviews
 
 #### Review 01
+
+Full review: [`Stage3/reviews/case-01-review.md`](reviews/case-01-review.md) (status **issue**; evidence in `Stage3/evidence/runs/case-01/`).
 
 | Field | Content |
 |---|---|
