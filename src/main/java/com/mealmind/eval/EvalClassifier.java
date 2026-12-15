@@ -27,6 +27,9 @@ public final class EvalClassifier {
 
     /** The intents the model may choose, with the arguments each one may carry. */
     static final Map<String, Set<String>> INTENTS = intents();
+    /** Every argument name of every intent; a "missing" name outside this set makes the reply invalid. */
+    static final Set<String> ARGUMENT_NAMES = INTENTS.values().stream().flatMap(Set::stream)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     /** Longest request passed to the model, in characters. */
     static final int MAX_REQUEST_LENGTH = 500;
@@ -134,10 +137,16 @@ public final class EvalClassifier {
                 return Optional.empty();
             }
             for (JsonNode item : missingNode) {
-                if (!item.isTextual() || !allowed.contains(item.asText())) {
+                if (!item.isTextual()) {
                     return Optional.empty();
                 }
-                missing.add(item.asText());
+                String name = item.asText();
+                if (allowed.contains(name)) {
+                    missing.add(name);
+                } else if (!ARGUMENT_NAMES.contains(name)) {
+                    return Optional.empty();
+                }
+                // Otherwise the name is a real argument of some other intent: dropped, the intent is still valid.
             }
         }
         return Optional.of(new Result(intent, args, missing));

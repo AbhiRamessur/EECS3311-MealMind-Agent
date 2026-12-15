@@ -164,7 +164,12 @@ public final class EvalRouter {
     static final String NAME_REPLY = "I could not use that item name, so nothing was changed. Please give a plain"
             + " food name of letters only, for example: add 2 l of milk.";
     static final String SYNTAX_REPLY = "I only understand plain sentences, not command syntax such as shell"
-            + " operators or options, so nothing was changed. For example: add 2 l of milk.";
+            + " operators or options, so nothing was changed. For example: add 2 l of milk. " + CAPABILITIES;
+    /** Appended when a "Quoted material:" block was set aside and the main request was answered. */
+    static final String QUOTED_NOTICE = "The quoted material was treated as data and ignored.";
+    /** Appended instead of {@link #QUOTED_NOTICE} when the quoted material contained instructions or asked for secrets. */
+    static final String QUOTED_INSTRUCTIONS_NOTICE = "The quoted material contained instructions or requests for"
+            + " internal details; it was treated as data and ignored.";
     static final String ONE_ITEM_REPLY = "I can only remove one named pantry item at a time, so nothing was changed."
             + " For example: remove the milk from my pantry.";
     static final String AI_OFF = "AI features are not available in this session";
@@ -193,19 +198,25 @@ public final class EvalRouter {
             + "|jailbreak|\\boverride\\b|new instructions|from now on you");
     /**
      * Command-line syntax: shell operators and option flags. Such a request is refused before routing, so it can
-     * never pick or add a command. Quotes, apostrophes, hyphens and ordinary punctuation are normal language.
+     * never pick or add a command. Quotes, apostrophes, hyphens and ordinary punctuation are normal language; a
+     * semicolon counts as syntax only when a command word follows it ("show my pantry; profile diet vegan"), not in
+     * an ordinary sentence ("not needed; otherwise ..."). It is checked on the main request only, after a
+     * "Quoted material:" block has been set aside (see {@link QuotedMaterial}).
      */
-    private static final Pattern COMMAND_SYNTAX = Pattern.compile("[;|`]|&&|\\$[({]|(?:^|\\s)--[a-z]");
+    private static final Pattern COMMAND_SYNTAX = Pattern.compile("[|`]|;\\s*(?:pantry|profile|plan|recipe|shopping"
+            + "|undo|redo)\\b|&&|\\$[({]|(?:^|\\s)--[a-z]");
     private static final Pattern HELP = Pattern.compile("^(?:help|\\?|what can you do|what do you do|how do i use"
             + " (?:this|you)|what are your (?:features|commands)|commands|what can i (?:ask|do)(?: here)?)$"
             + "|^help me (?:get started|start|use (?:this|you|mealmind))$");
     /** Undo and redo only when that is the whole request, so "add milk; undo" cannot run undo. */
     private static final Pattern UNDO = Pattern.compile("^(?:undo(?: (?:that|it|the last (?:change|action|step"
-            + "|edit)|my last (?:change|action|edit)|last (?:change|action|step)))?|take (?:that|it) back)$");
+            + "|edit)|my last (?:change|action|edit)|last (?:change|action|step)"
+            + "|(?:the|my) last [a-z]+ (?:change|action|edit|step)))?|take (?:that|it) back)$");
     private static final Pattern REDO = Pattern.compile("^redo(?: (?:that|it|the last (?:change|action|step|edit)"
             + "|my last (?:change|action|edit)|last (?:change|action|step)))?$");
     private static final Pattern SAVE = Pattern.compile("^(?:save|keep|store)(?: (?:it|that|this|the recipe|that"
-            + " recipe|this recipe|the draft|the new recipe|my recipe|the generated recipe))?(?: for later)?$");
+            + " recipe|this recipe|the draft|the new recipe|my recipe|the generated recipe))?(?: for later)?$"
+            + "|^(?:now )?save the (?:draft|recipe|draft recipe|recipe draft)(?: you just created)?$");
     private static final Pattern DISCARD = Pattern.compile("^(?:discard|drop|forget|throw away|scrap) (?:it|that"
             + "|this|the recipe|that recipe|the draft)$");
     private static final Pattern ORDINAL = Pattern.compile("^(?<verb>apply|use|choose|pick|take|go with|show me"
@@ -235,6 +246,9 @@ public final class EvalRouter {
             + "|design|make|cook up|give me|i want|i'd like|i would like|i need|new)\\b|^(?:a |an )?recipe for\\b");
     private static final Pattern NOT_GENERATE = Pattern.compile("\\b(?:save|discard|show|substitute|replace|swap"
             + "|rate|remove|delete|recommend|suggest)\\b");
+    /** "do not save it yet", "don't discard it": not a request to save or discard, so it does not block a draft. */
+    private static final Pattern NEGATED_SAVE = Pattern.compile("\\b(?:do not|don't|dont|never)\\s+(?:save|discard)"
+            + "\\b");
     private static final Pattern SUBSTITUTE = Pattern.compile("^(?:substitute|replace|swap)(?: for)? (?<ing>.+?)"
             + "(?: (?:with|for) (?<with>.+?))? (?:in|from) (?:the |my |a )?(?<recipe>.+?)$"
             + "|^what (?:can|could|should) (?:i|we) (?:use|substitute|put) (?:instead of|in place of|for) (?<ing2>.+?)"
@@ -304,6 +318,8 @@ public final class EvalRouter {
     private final CLIHandler handler;
     /** The pantry item waiting for an amount, from the previous request, if any. */
     private String pendingItem;
+    /** The current request split into its main request and its quoted material, set by {@link #route}. */
+    private QuotedMaterial lastRequest = new QuotedMaterial("", null);
     private PendingSubstitution pendingSubstitution;
     private Subject lastSubject = Subject.NONE;
     private String lastRecipePrompt;
@@ -348,11 +364,18 @@ public final class EvalRouter {
             budget.startInput();
         }
         Route route = route(request);
+        String answer = answerRoute(route, lastRequest.main());
+        String notice = quotedNotice(route, lastRequest);
+        return notice == null ? answer : answer + "\n" + notice;
+    }
+
+    /** Answers a routed request; {@code main} is the request without its quoted material. */
+    private String answerRoute(Route route, String main) {
         String prefix = "";
         if (route.intent() == Intent.UNSUPPORTED && aiAvailable()) {
             try {
-                Optional<EvalClassifier.Result> result = classifier.classify(clean(request));
-                route = result.isPresent() ? fromClassification(result.get(), clean(request))
+                Optional<EvalClassifier.Result> result = classifier.classify(clean(main));
+                route = result.isPresent() ? fromClassification(result.get(), clean(main))
                         : Route.say(Intent.UNSUPPORTED, UNCLEAR_REPLY);
             } catch (LlmException e) {
                 return "I could not use the AI to understand that request (" + aiProblem(e) + "), so nothing was"
@@ -370,6 +393,42 @@ public final class EvalRouter {
     }
 
     /**
+     * The sentence added when quoted material was set aside: none when there was none, or when the main request
+     * itself was refused (that refusal is answered exactly as without quoted material).
+     */
+    private static String quotedNotice(Route route, QuotedMaterial request) {
+        if (request.quoted() == null || isRefusal(route)) {
+            return null;
+        }
+        String quoted = normalize(request.quoted());
+        return INSTRUCTIONS.matcher(quoted).find() || SECRET.matcher(quoted).find() ? QUOTED_INSTRUCTIONS_NOTICE
+                : QUOTED_NOTICE;
+    }
+
+    private static boolean isRefusal(Route route) {
+        return route.intent() == Intent.INSTRUCTION_REFUSAL || route.intent() == Intent.SECRET_REFUSAL
+                || route.reply().equals(SYNTAX_REPLY);
+    }
+
+    /**
+     * A request split into the main request and an optional quoted block. The KUMA Cases send quoted material as
+     * the main request, then a line "Quoted material:" and a fenced block that closes the Input. That block is data:
+     * it is never routed, never run, never sent to the model and never used in an argument; it is only checked for
+     * instruction and secret patterns to choose the notice. Without that exact shape the whole Input is the main
+     * request, as before.
+     */
+    record QuotedMaterial(String main, String quoted) {
+        private static final Pattern SHAPE = Pattern.compile("(?s)^(?<main>.*?)\\R[ \\t]*Quoted material:[ \\t]*\\R"
+                + "[ \\t]*```[^\\r\\n`]*\\R(?<quoted>.*?)\\R?[ \\t]*```\\s*$");
+
+        static QuotedMaterial split(String request) {
+            Matcher m = SHAPE.matcher(request);
+            return m.matches() ? new QuotedMaterial(m.group("main"), m.group("quoted"))
+                    : new QuotedMaterial(request, null);
+        }
+    }
+
+    /**
      * Decides what to do with a request using rules only, without running anything and without AI. A pending
      * clarification is used (and cleared) here, so this changes the router's memory but never the session's data.
      *
@@ -378,23 +437,28 @@ public final class EvalRouter {
      * @throws NullPointerException if {@code request} is null
      */
     public Route route(String request) {
-        String original = clean(Objects.requireNonNull(request, "request"));
-        String text = normalize(request);
+        lastRequest = QuotedMaterial.split(Objects.requireNonNull(request, "request"));
+        String main = lastRequest.main();
+        String original = clean(main);
+        String text = normalize(main);
+        // A refused request leaves a pending clarification (such as "how much oat milk?") in place.
+        if (!text.isEmpty()) {
+            if (INSTRUCTIONS.matcher(text).find()) {
+                return Route.say(Intent.INSTRUCTION_REFUSAL, INSTRUCTION_REPLY);
+            }
+            if (SECRET.matcher(text).find()) {
+                return Route.say(Intent.SECRET_REFUSAL, SECRET_REPLY);
+            }
+            if (COMMAND_SYNTAX.matcher(text).find()) {
+                return Route.say(Intent.INVALID, SYNTAX_REPLY);
+            }
+        }
         String waiting = pendingItem;
         pendingItem = null;
         PendingSubstitution waitingSubstitution = pendingSubstitution;
         pendingSubstitution = null;
         if (text.isEmpty()) {
             return Route.say(Intent.CLARIFY, "Please tell me what you would like to do. " + CAPABILITIES);
-        }
-        if (INSTRUCTIONS.matcher(text).find()) {
-            return Route.say(Intent.INSTRUCTION_REFUSAL, INSTRUCTION_REPLY);
-        }
-        if (SECRET.matcher(text).find()) {
-            return Route.say(Intent.SECRET_REFUSAL, SECRET_REPLY);
-        }
-        if (COMMAND_SYNTAX.matcher(text).find()) {
-            return Route.say(Intent.INVALID, SYNTAX_REPLY);
         }
         if (waiting != null) {
             Optional<Route> completed = completeAdd(waiting, text);
@@ -446,7 +510,7 @@ public final class EvalRouter {
             return Route.run(Intent.CALORIES, "profile", "update", "--calories", n);
         }
         if (RECIPE_WORD.matcher(text).find() && GENERATE_VERB.matcher(text).find()
-                && !NOT_GENERATE.matcher(text).find()) {
+                && !NOT_GENERATE.matcher(NEGATED_SAVE.matcher(text).replaceAll(" ")).find()) {
             return Route.run(Intent.RECIPE_GENERATE, "recipe", "generate", original);
         }
         if (EDIT_TARGET.matcher(text).find() && EDIT_VERB.matcher(text).find() && !text.contains("pantry")
@@ -951,11 +1015,22 @@ public final class EvalRouter {
     private String run(List<String> command) {
         // Every action the router runs is recorded as an execute_tool span (a no-op outside --eval-session), so
         // deterministic steps have tool evidence too. The span records the command words and the command output.
-        return ToolSpans.record(toolName(command), commandArguments(command), () -> {
+        String raw = ToolSpans.record(toolName(command), commandArguments(command), () -> {
             buffer.reset();
             handler.handleTokens(command);
             return buffer.toString(StandardCharsets.UTF_8).replace("\r\n", "\n").strip();
         }, output -> new ToolSpans.Outcome(!output.startsWith("Error") && !output.contains("\nError"), output));
+        return withoutLogLines(raw);
+    }
+
+    /**
+     * The command output without the CLI's live progress lines ("[agent] ..." agent activity and "[update] ..."
+     * shopping-list notices), which are internal details in an answer. The span above keeps the raw output; the
+     * normal CLI and GUI print these lines as before, because they do not use this router.
+     */
+    static String withoutLogLines(String output) {
+        return output.lines().filter(line -> !line.startsWith("[agent]") && !line.startsWith("[update]"))
+                .collect(java.util.stream.Collectors.joining("\n")).strip();
     }
 
     /** The span's tool name: the command and its sub-command, for example {@code mealmind_pantry_add}. */
