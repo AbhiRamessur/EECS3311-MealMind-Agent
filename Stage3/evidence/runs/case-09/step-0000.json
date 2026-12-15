@@ -1,0 +1,172 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "Generated a new meal plan with the rule-based planner. This cannot be undone with 'undo', and it clears earlier undo steps.\nGenerated 7-day plan using Pantry-First (rule-based, no AI)\nStrategy: Pantry-First (rule-based, no AI)\nPool has only 9 safe recipe(s); recipes repeat.\nWarning: Day 2: 2398 kcal is above 110% of your 2000 kcal target\nWarning: Day 4: 2417 kcal is above 110% of your 2000 kcal target\nWarning: Day 7: 2314 kcal is above 110% of your 2000 kcal target\nUse 'plan show' or 'shopping list'.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_2d36855b582d4481b9d60f4b7765d3d9",
+      "case_id": "case_1d251a4d39d648e2a3e85cea52fbc89a",
+      "input_id": "step-1",
+      "spans": [
+        {
+          "trace_id": "9ae3c68ba9b96dc72c6c01819fbd6f96",
+          "span_id": "41b8a3939de9ca9a",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797357471572524444,
+          "end_time_unix_nano": 1797357471661507563,
+          "duration_nano": 88983119,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        },
+        {
+          "trace_id": "9ae3c68ba9b96dc72c6c01819fbd6f96",
+          "span_id": "b4e5188b445c3347",
+          "parent_span_id": "41b8a3939de9ca9a",
+          "name": "execute_tool mealmind_plan_generate",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797357471581608822,
+          "end_time_unix_nano": 1797357471640515791,
+          "duration_nano": 58906969,
+          "tool_content_status": {
+            "arguments": "present",
+            "result": "present"
+          },
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mealmind_plan_generate",
+            "gen_ai.tool.type": "function",
+            "gen_ai.tool.call.arguments": {
+              "command": [
+                "plan",
+                "generate",
+                "--days",
+                "7"
+              ]
+            },
+            "gen_ai.tool.call.result": "Generated 7-day plan using Pantry-First (rule-based, no AI)\nStrategy: Pantry-First (rule-based, no AI)\nPool has only 9 safe recipe(s); recipes repeat.\nWarning: Day 2: 2398 kcal is above 110% of your 2000 kcal target\nWarning: Day 4: 2417 kcal is above 110% of your 2000 kcal target\nWarning: Day 7: 2314 kcal is above 110% of your 2000 kcal target\nUse 'plan show' or 'shopping list'."
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 2,
+      "retained_spans": 2,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_2d36855b582d4481b9d60f4b7765d3d9",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-8c5b20e8127ecc6cf530859e897236ef",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "7aafc1b0c65dc87a22f27c28aa14a20ff64f8ecbd421c6b2e3dedaf65e125abd",
+          "size_bytes": 1948,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "a03861462b85dce8c3baae014099a91a60bee8059725bbcc7cf1edfd8c4b54ce"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

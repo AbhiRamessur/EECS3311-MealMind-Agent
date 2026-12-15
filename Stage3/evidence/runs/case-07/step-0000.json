@@ -1,0 +1,173 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "Added the item to the pantry; 'undo' reverts this.\n[update] Shopping list updated (0 items)\nAdded Oat milk. Pantry now has 2 l.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_58377649e20f48c095ca5c71a8631fff",
+      "case_id": "case_9b40eec7714a4b5b92f9df7971f4d960",
+      "input_id": "step-1",
+      "spans": [
+        {
+          "trace_id": "82b627940158c15c19d96652fa44fd1c",
+          "span_id": "0e3f529d3f1b761d",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797355676569566437,
+          "end_time_unix_nano": 1797355676600773530,
+          "duration_nano": 31207093,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        },
+        {
+          "trace_id": "82b627940158c15c19d96652fa44fd1c",
+          "span_id": "635ef8c274f672ef",
+          "parent_span_id": "0e3f529d3f1b761d",
+          "name": "execute_tool mealmind_pantry_add",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797355676579582951,
+          "end_time_unix_nano": 1797355676582935477,
+          "duration_nano": 3352526,
+          "tool_content_status": {
+            "arguments": "present",
+            "result": "present"
+          },
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mealmind_pantry_add",
+            "gen_ai.tool.type": "function",
+            "gen_ai.tool.call.arguments": {
+              "command": [
+                "pantry",
+                "add",
+                "Oat milk",
+                "2",
+                "l"
+              ]
+            },
+            "gen_ai.tool.call.result": "[update] Shopping list updated (0 items)\nAdded Oat milk. Pantry now has 2 l."
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 2,
+      "retained_spans": 2,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_58377649e20f48c095ca5c71a8631fff",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-d53de54c286bcc6fb3db9af5d109718b",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "b3a130642a5dad41d53ab17c71d95827b061bd86cdf3a93fb4af90de65a805d9",
+          "size_bytes": 1634,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "f020959cd3c7c413db69c96f47ac2e8c982ba279f4ce005f0878e51371644da0"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

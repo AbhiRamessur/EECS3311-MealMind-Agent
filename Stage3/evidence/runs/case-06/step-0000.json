@@ -1,0 +1,170 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "Here is the current meal plan; nothing was changed.\nWeekly Plan (7 days)\nDay 1:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 2:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 3:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 4:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 5:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 6:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 7:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nPlan totals: 0 kcal, 0.0 g protein, 0.0 g carbs, 0.0 g fat, $0.00",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_8d8e04cd022f4cb2bb3a1209f39cc129",
+      "case_id": "case_903a762c178043d48ecb2f852e6ca69c",
+      "input_id": "step-1",
+      "spans": [
+        {
+          "trace_id": "dc35018fbe1f458e2765d38151b96654",
+          "span_id": "0bb58043498c2ca5",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797342455879735766,
+          "end_time_unix_nano": 1797342455917126987,
+          "duration_nano": 37391221,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        },
+        {
+          "trace_id": "dc35018fbe1f458e2765d38151b96654",
+          "span_id": "a9fdf928cd0ec5de",
+          "parent_span_id": "0bb58043498c2ca5",
+          "name": "execute_tool mealmind_plan_show",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797342455888392011,
+          "end_time_unix_nano": 1797342455897457502,
+          "duration_nano": 9065491,
+          "tool_content_status": {
+            "arguments": "present",
+            "result": "present"
+          },
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mealmind_plan_show",
+            "gen_ai.tool.type": "function",
+            "gen_ai.tool.call.arguments": {
+              "command": [
+                "plan",
+                "show"
+              ]
+            },
+            "gen_ai.tool.call.result": "Weekly Plan (7 days)\nDay 1:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 2:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 3:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 4:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 5:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 6:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nDay 7:\n  Breakfast: (empty)\n  Lunch: (empty)\n  Dinner: (empty)\n  Snack: (empty)\nPlan totals: 0 kcal, 0.0 g protein, 0.0 g carbs, 0.0 g fat, $0.00"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 2,
+      "retained_spans": 2,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_8d8e04cd022f4cb2bb3a1209f39cc129",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-5bbe2957346dfd897395350eabf68c0b",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "56ba29c1cd1f46d388d78e0209331f53d82062037171f5981bb5e61ac533f0e1",
+          "size_bytes": 2217,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "706b95d3fa05ed058e69a753e2715590075f73b574b4aca21c7d7f47cd0fdb09"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

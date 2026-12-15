@@ -1,0 +1,131 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "How much Oat milk should I add? Please give an amount and a unit, for example 2 l, 500 g or 6 pc. Nothing was changed yet.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_4d31e4ee5d4c4ef3ab70a159fd733912",
+      "case_id": "case_de4f5bd17e644437a5b7b1000530cddb",
+      "input_id": "step-1",
+      "spans": [
+        {
+          "trace_id": "c4164ff052087023a37a6d41c2fa1cc0",
+          "span_id": "36d1308b70eb6c31",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797304055792016167,
+          "end_time_unix_nano": 1797304055796435566,
+          "duration_nano": 4419399,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 1,
+      "retained_spans": 1,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_4d31e4ee5d4c4ef3ab70a159fd733912",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-8abd479f8c36c4c9835bfdb32f8148d6",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "e93334c6fa5328595574eddf624cce57fd3e3af40ccf883963b43b7e4f31b7d6",
+          "size_bytes": 756,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "72dcb00f29af4b95c0978ca9e0a4b03582cef722b2dc51b816f2e22589184cb9"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

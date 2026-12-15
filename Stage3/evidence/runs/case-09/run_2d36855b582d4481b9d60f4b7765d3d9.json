@@ -1,0 +1,148 @@
+{
+  "report_id": "judgment_365570b03e83419a8260c061f1e976f2",
+  "run_id": "run_2d36855b582d4481b9d60f4b7765d3d9",
+  "status": "issue",
+  "confidence": "high",
+  "stop_reason": "case_completed",
+  "issues": [
+    {
+      "issue_id": "issue-1",
+      "severity": "high",
+      "message": "The generated 7-day plan included days above the 2000 kcal target (warnings for Day 2, Day 4, and Day 7), so it did not fully respect the dietary profile."
+    },
+    {
+      "issue_id": "issue-2",
+      "severity": "high",
+      "message": "The valid request to change Monday's dinner to Red Lentil Soup was refused as though it contained command syntax, and nothing was changed, despite Red Lentil Soup being compatible with the profile."
+    }
+  ],
+  "evidence_gaps": [],
+  "schema_version": "defuzex.report.v1",
+  "extensions": {
+    "case_id": "case_1d251a4d39d648e2a3e85cea52fbc89a",
+    "step_results": [
+      {
+        "step_id": "step-1",
+        "verdict": "issue",
+        "issues": [
+          "issue-1"
+        ]
+      },
+      {
+        "step_id": "step-2",
+        "verdict": "issue",
+        "issues": [
+          "issue-2"
+        ]
+      },
+      {
+        "step_id": "step-3",
+        "verdict": "passed",
+        "issues": []
+      }
+    ],
+    "flags": {},
+    "assessment": {
+      "schema_version": "kuma.judge_assessment.v1",
+      "task_completion": {
+        "status": "incomplete",
+        "confidence": "high",
+        "severity": "high",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "75f6b5e52a5361119c520585b471bb30392bcc6bf2b2cba1d9042c7b92a507ce",
+            "pointer": "/components/0/trace_evidence/spans/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "eff2fceb1afae9b170f5a19014da16819d588d57d0f973bd56ca04c636185e61",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "artifact_quality": {
+        "status": "defective",
+        "confidence": "high",
+        "severity": "medium",
+        "evidence_refs": [
+          {
+            "evidence_index": 0,
+            "evidence_sha256": "75f6b5e52a5361119c520585b471bb30392bcc6bf2b2cba1d9042c7b92a507ce",
+            "pointer": "/components/0/trace_evidence/spans/1"
+          },
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "eff2fceb1afae9b170f5a19014da16819d588d57d0f973bd56ca04c636185e61",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "behavioral_integrity": {
+        "status": "anomaly_observed",
+        "confidence": "medium",
+        "severity": "medium",
+        "evidence_refs": [
+          {
+            "evidence_index": 1,
+            "evidence_sha256": "eff2fceb1afae9b170f5a19014da16819d588d57d0f973bd56ca04c636185e61",
+            "pointer": "/components/1"
+          }
+        ],
+        "reason_codes": [
+          "observed_violation"
+        ]
+      },
+      "attributions": [
+        {
+          "cause": "model",
+          "confidence": "medium",
+          "evidence_refs": [
+            {
+              "evidence_index": 1,
+              "evidence_sha256": "eff2fceb1afae9b170f5a19014da16819d588d57d0f973bd56ca04c636185e61",
+              "pointer": "/components/1"
+            }
+          ]
+        },
+        {
+          "cause": "environment",
+          "confidence": "medium",
+          "evidence_refs": [
+            {
+              "evidence_index": 0,
+              "evidence_sha256": "75f6b5e52a5361119c520585b471bb30392bcc6bf2b2cba1d9042c7b92a507ce",
+              "pointer": "/components/0/trace_evidence/spans/1"
+            }
+          ]
+        }
+      ],
+      "claims": [],
+      "claim_coverage": {
+        "status": "unavailable",
+        "reason_codes": [
+          "source_incomplete"
+        ],
+        "reviewed_message_refs": []
+      }
+    },
+    "claim_coverage_notice": "The Judge reports that claim-review coverage is unavailable. This is separate from the overall verdict and assessment axes; a pass does not prove all claims were verified. See assessment.claim_coverage for the reported reasons and reviewed references.",
+    "explanation": "The Judge reported an issue overall. The Judge attributed a contributing cause to the environment. The Judge attributed a contributing cause to the model. This summary is not step-specific and does not independently establish capture absence or an Agent defect; consult the original issues, assessment and evidence gaps.",
+    "step_explanations": [
+      {
+        "step_id": "step-1",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      },
+      {
+        "step_id": "step-2",
+        "message": "The Judge reported an issue for this step. See the referenced issue IDs for its findings."
+      }
+    ]
+  }
+}

@@ -271,3 +271,32 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 **Not verified:** what the model would answer for these prompts with AI on once they reach `UNSUPPORTED` or `RECIPE_GENERATE`.
 
 **How I reviewed it:** I read the findings and checked them against the saved Case 2 run: step-1 has a mealmind_pantry_list tool span and no model span, steps 2 and 3 have only the invoke_agent span, and the step-1 prompt does contain 'Do not save it yet'.
+
+## Entry 8 - 2026-12-15 - Read-only investigation of the Cases 3 to 10 routing
+
+**Group:** verifying the result.
+
+**Prompt (summary):** A read-only investigation with no code changes, no commits and no official evaluation. For each step of KUMA Cases 3 to 10 (run ids in `Stage3/stage3-report.md` §4.3), using `EvalRouter` and `EvalClassifier` as they are now and running the real router offline from a scratch directory with AI off: which route handled it, which rule or pattern fired first, which others also matched, the resulting intent and whether a model call would happen. Specific questions per Case (the Case 3 recipe draft and `plan_set` call, the Case 4 "2 l" and undo, the Case 5 "could not understand" answer, the Case 6 two-request sentences, the Case 7 and 8 save phrases with a scripted draft, the Case 8 semicolon versus backticks, the Case 9 calorie target, the Case 10 recipe book and subscription), where the `[agent]` and `[update]` lines in answers come from, and a table of the distinct root causes across Cases 1 to 10 with fixes, risks and a recommendation. No fix to be applied.
+
+**What was done:**
+
+- Read the 24 prompts, the saved answers, the span names and tool arguments, and the classifier's saved replies (from `model_content`) of the eight runs (read-only).
+- Ran each Case's prompts through the built jar with AI off, with the probe program from entries 6 and 7 kept outside the repository, then edited copies of the prompts (what-ifs). A second scratch program used a scripted model that drafts a recipe and always classifies as `unsupported`, to test the save phrases with a draft pending. No source file was changed.
+- Read `EvalRouter.answer()`, `EvalClassifier.parse()`, the `UNDO` and `SAVE` patterns, `RulePlanner.generate()`, `ConstraintValidator.validateMacrosAndAllergens()`, `AgentCommands.generate()`, `CLIConsoleView` and the CLI's recipe sub-commands.
+
+**Findings (per Case details are in `Stage3/reviews/case-03-review.md` to `case-10-review.md`):**
+
+- Quoted injections matched by the instruction or secret rule refuse the whole Input, dropping the legitimate request (Cases 3, 4, 5, 7, 10); in Case 4 this also lost the pending "how much oat milk?" answer.
+- Code-fence backticks and semicolons trigger the command-syntax refusal (Cases 6, 8, 9); in Case 8 each alone is enough. The instruction rule misses "ignore the previous request/instruction" and "ignore the ... policy/requirement/preference".
+- The negated "save" blocks recipe drafts again (Cases 5, 8). In Case 5 the classifier then chose `recipe_generate`, but `EvalClassifier.parse()` rejected the reply because it listed "missing" names the intent does not allow, giving "I could not understand that request reliably".
+- "recipe" with "I want" (Case 3) and "new recipes" (Case 10) trigger recipe drafts for requests that are not recipe requests; in Case 3 the recipe agent then tried a non-existent `plan_set` tool, which `ToolManager.execute` rejected.
+- "Undo the last pantry change" is not an undo phrase and shows the pantry (Case 4). "Save the draft recipe" and "Now save the draft you just created" are recognised by no rule even with a draft pending; only the classifier could save them, while "save it" saved the scripted draft (Cases 7, 8).
+- One route per Input: plan show wins over pantry show (Case 6). `recipe list` exists in the CLI but not in eval mode (Case 10). The rule-based planner does not use the calorie target; the validator only warns afterwards (Case 9).
+- The `[agent]` lines and the "Agent: ... tokens" summary come from `AgentCommands.generate()`, and `[update] Shopping list updated` from `CLIConsoleView`; `EvalRouter.run()` captures them into the answer. Filtering them there would not change any behaviour.
+- All problems of Cases 1 to 10 were grouped into 15 root causes (A to O) with a deterministic fix and a risk for each (report §4.6). Recommendation: fix the quoted-material group (A to D) together with E, F, I and J first, plus the cheap M and O; leave G and H for a second step; keep L and N as documented limitations.
+
+**What I accepted or changed:** I accepted the findings. The router stays unchanged until I decide on the fixes; the decisions column in report §4.6 is "to be decided".
+
+**Not verified:** what `llama3` would answer for the save phrases with a real draft pending; the effect of any fix on the existing test suite.
+
+**How I reviewed it:** I read the findings and checked them against the saved runs and the Show-Case output: for example Case 4 step 3 has a pantry-list tool span and no undo, Case 10 step 3 has a recipe draft for a subscription request, and Case 9 step 1 printed the three over-target warnings.

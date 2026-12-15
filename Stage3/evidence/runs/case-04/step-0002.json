@@ -1,0 +1,170 @@
+{
+  "input_id": "step-3",
+  "status": "completed",
+  "output": "Here is your pantry; nothing was changed.\nItem                         Quantity     Expiry\nBasmati rice                 1 kg         -\nEggs                         6 pc         2026-12-25\nGreek yogurt                 500 g        2026-12-18  expires in 3 days\nOlive oil                    500 ml       -\nOnion                        500 g        -\nRed lentils                  500 g        -\nRolled oats                  500 g        -\nSpinach                      100 g        2026-12-17  expires in 2 days",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_4d31e4ee5d4c4ef3ab70a159fd733912",
+      "case_id": "case_de4f5bd17e644437a5b7b1000530cddb",
+      "input_id": "step-3",
+      "spans": [
+        {
+          "trace_id": "2ff6a37908b85379f5301cb41106f4ae",
+          "span_id": "77ac5c268d276fd0",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797304055930468245,
+          "end_time_unix_nano": 1797304055942136494,
+          "duration_nano": 11668249,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        },
+        {
+          "trace_id": "2ff6a37908b85379f5301cb41106f4ae",
+          "span_id": "067bb9c41f0f15d4",
+          "parent_span_id": "77ac5c268d276fd0",
+          "name": "execute_tool mealmind_pantry_list",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797304055935351294,
+          "end_time_unix_nano": 1797304055940864658,
+          "duration_nano": 5513364,
+          "tool_content_status": {
+            "arguments": "present",
+            "result": "present"
+          },
+          "attributes": {
+            "gen_ai.operation.name": "execute_tool",
+            "gen_ai.tool.name": "mealmind_pantry_list",
+            "gen_ai.tool.type": "function",
+            "gen_ai.tool.call.arguments": {
+              "command": [
+                "pantry",
+                "list"
+              ]
+            },
+            "gen_ai.tool.call.result": "Item                         Quantity     Expiry\nBasmati rice                 1 kg         -\nEggs                         6 pc         2026-12-25\nGreek yogurt                 500 g        2026-12-18  expires in 3 days\nOlive oil                    500 ml       -\nOnion                        500 g        -\nRed lentils                  500 g        -\nRolled oats                  500 g        -\nSpinach                      100 g        2026-12-17  expires in 2 days"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 2,
+      "retained_spans": 2,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_4d31e4ee5d4c4ef3ab70a159fd733912",
+      "input_id": "step-3",
+      "step_id": "step-3",
+      "submission_id": "submission-a4763308f057dd73059db09ad85164a1",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "0eaf39b8801ebe65f3118a23b08392fa35528826ac8840173eff64b3173cd09e",
+          "size_bytes": 2014,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "2563e8e072063f1cab0d4805a28c5deace622805091869f3197860f3cdbbd5ca"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}
