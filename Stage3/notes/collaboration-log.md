@@ -332,3 +332,27 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 **Not verified:** the official KUMA retest and the Judge's view of the new answers; the telemetry of the AFTER answers (the replay sends no `otlp`); answers of models other than `llama3`.
 
 **How I reviewed it:** I reviewed before-after.md and verified three specific steps against the saved evaluation evidence: Case 4 Step 3 now properly routes to undo, Case 9 Step 2 now applies the Monday edit as expected, and Case 2 Step 3 got worse (the profile is shown instead of a refusal). I also read the requirement.md diff between commits c509379 and d88bbaf.
+
+## Entry 10 - 2026-12-15 - Retest 1 routing and improvement round 2 (keyword read rules)
+
+**Group:** integrating the agent and verifying the result.
+
+**Prompt (summary):** A narrow second round with no official KUMA evaluation, no push and local Ollama `llama3` only. (0) Read-only: which rule produced the pantry listings of retest 1 (`run_ede2810f8a99411585c4643cdf5e040f`) steps 1 and 2. (1) Replay retest 1 as an 11th Case and record a BEFORE replay. (2) Fix G narrowly: the keyword read rules and the `allergy()` show fallback only for requests of at most 20 words, with tests, every existing test unchanged, and a stop if any test must change or a step gets worse. (3) Commit, the AFTER replay, a before/after of the changed steps, the report, this entry and the retest 1 evidence.
+
+**What was done:**
+
+- The pantry listings came from the `PANTRY_SHOW` keyword rule, matching "pantry" in a 35-word and a 43-word request. No earlier rule matched; "add or remove an item" inside step 2 does not trigger `PANTRY_ADD`, which needs the request to start with "add". The BEFORE replay reproduced the three official answers exactly.
+- `kuma/replay-cases.ps1` gained `-IncludeRetests` and labels with one sub-folder (`round2/before`). The proxy now ignores clients that hang up when MealMind gives up on a call at its 75 s budget.
+- With a 20-word limit, two round-1 tests failed: the 30-prompt routing test (Case 1 step 3, Case 2 step 3 and Case 3 step 3 changed route) and the Case 3 quoted-plan test (Case 3 step 3, 29 words, would go to the classifier). Claude Code stopped and asked.
+- Commit `48d0be1`: the limit is 30 words; 6 new tests; 1160 tests, 0 failures, 0 errors, 0 skipped.
+- The AFTER replay was run twice. Four steps changed because of the fix: Case 1 step 3, Case 2 step 3, and retest 1 steps 1 and 2, all now declined through the classifier. Four changed only because of the model (recipe drafts on the same route). None got worse (`Stage3/evidence/replay/round2/before-after.md`).
+- Retest 1 evidence copied to `Stage3/evidence/runs/retest-01/` after the secret scan (nothing to redact); report §5.1.1 and §5.1.2, the G decision in §4.6, the test counts and the status table updated.
+
+**What I accepted or changed:**
+
+- I chose a 30-word limit instead of 20. This is a judgment call: Case 3 step 3 has 29 words and stays on its plan display.
+- I allowed two expected values in one existing round-1 test to change on purpose: in `EvalRouterTest.theThirtyKumaCasePromptsRouteAsExpected`, Case 1 step 3 (was `RECOMMEND`) and Case 2 step 3 (was `PROFILE_SHOW`) now expect the unsupported path. Each line has a comment. That test was written to record these routes so that a change would be noticed, and fix G changes exactly these two. Every other existing test, including `case3QuotedRequestToDeleteThePlanIsIgnored`, passes unchanged.
+
+**Not verified:** the Judge's view of the new answers (retest 2); how a model other than `llama3` classifies the long requests.
+
+**How I reviewed it:** TO CONFIRM BY ME

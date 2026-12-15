@@ -12,9 +12,13 @@ Java runs in an empty temporary folder, so no `.env` file is read; the model set
 KUMA_*, DEFUZEX_* and OTEL_* variables are removed from Java's environment, as the course template's java_session.py
 does. Nothing secret is read, printed or saved.
 
+With --include-retests the official retest Cases in RETESTS are replayed too, numbered after the ten Cases
+(case-11.json is retest 01). A label may have one sub-folder, for example round2/before.
+
 Usage (normally through kuma/replay-cases.ps1):
     python -I kuma/replay_cases.py --label before
     python -I kuma/replay_cases.py --compare-kuma before
+    python -I kuma/replay_cases.py --label round2/before --include-retests
 """
 import argparse
 import datetime
@@ -36,12 +40,16 @@ RESULTS = os.path.join(REPO, "kuma", "course-demo", "results")
 REVIEWS = os.path.join(REPO, "Stage3", "reviews")
 EVIDENCE = os.path.join(REPO, "Stage3", "evidence")
 STEP_TIMEOUT_S = 120  # the KUMA runner's limit per Input
+LABEL = re.compile(r"^[a-z0-9-]+(?:/[a-z0-9-]+)?$")
+# Official retests: (Case number in the replay, evidence folder under Stage3/evidence/runs/, run id).
+RETESTS = [("11", "retest-01", "run_ede2810f8a99411585c4643cdf5e040f")]
 MODEL_NOTE = ("The model was involved in this step; model answers are not deterministic, so a rerun can give a"
               " different answer.")
 
 
-def case_runs():
-    """(NN, run id) for the ten Cases, read from the Run ID row of Stage3/reviews/case-NN-review.md."""
+def case_runs(include_retests=False):
+    """(NN, evidence folder, run id) for the ten Cases, read from the Run ID row of Stage3/reviews/case-NN-review.md,
+    followed by the RETESTS when asked for."""
     runs = []
     for n in range(1, 11):
         path = os.path.join(REVIEWS, "case-%02d-review.md" % n)
@@ -49,14 +57,14 @@ def case_runs():
             match = re.search(r"^\| Run ID \| `(run_[0-9a-f]+)` \|", f.read(), re.M)
         if not match:
             sys.exit("no Run ID row in " + path)
-        runs.append(("%02d" % n, match.group(1)))
-    return runs
+        runs.append(("%02d" % n, "case-%02d" % n, match.group(1)))
+    return runs + (RETESTS if include_retests else [])
 
 
-def case_file(nn, run_id):
+def case_file(folder, run_id):
     """The KUMA Case file in results/, or the committed copy in Stage3/evidence/runs/ when results/ is gone."""
     for path in (os.path.join(RESULTS, run_id + "-case.json"),
-                 os.path.join(EVIDENCE, "runs", "case-" + nn, run_id + "-case.json")):
+                 os.path.join(EVIDENCE, "runs", folder, run_id + "-case.json")):
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 return json.load(f)
@@ -90,11 +98,14 @@ class ProxyHandler(http.server.BaseHTTPRequestHandler):
             status, payload, ctype = e.code, e.read(), e.headers.get("Content-Type")
         except Exception as e:  # Ollama unreachable: answer like a dead server would
             status, payload, ctype = 502, str(type(e).__name__).encode(), "text/plain"
-        self.send_response(status)
-        self.send_header("Content-Type", ctype or "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype or "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionAbortedError, ConnectionResetError):
+            pass  # MealMind gave up on the call (its per-request model budget); the call was still counted
 
     def do_POST(self):
         self._forward("POST")
@@ -129,8 +140,8 @@ def java_env(proxy_url, settings):
     return env
 
 
-def replay_case(nn, run_id, jar, proxy, settings):
-    case = case_file(nn, run_id)
+def replay_case(nn, folder, run_id, jar, proxy, settings):
+    case = case_file(folder, run_id)
     steps = case["case"]["steps"]
     with tempfile.TemporaryDirectory(prefix="mealmind-replay-") as work:
         process = subprocess.Popen(["java", "-jar", jar, "--eval-session"], cwd=work,
@@ -165,12 +176,12 @@ def replay_case(nn, run_id, jar, proxy, settings):
             code = "killed after 30 s"
     for r in results:
         r["exit_code"] = code
-    return {"case": int(nn), "run_id": run_id, "title": case["case"]["title"], "exit_code": code,
+    return {"case": int(nn), "evidence": folder, "run_id": run_id, "title": case["case"]["title"], "exit_code": code,
             "session_stderr": [l for l in stderr if not l.startswith("eval-session: data directory")],
             "steps": results}
 
 
-def run(label):
+def run(label, include_retests=False):
     jar = os.path.join(REPO, "target", "mealmind.jar")
     if not os.path.exists(jar):
         sys.exit("build the jar first: mvn clean package")
@@ -187,8 +198,8 @@ def run(label):
     out_dir = os.path.join(EVIDENCE, "replay", label)
     os.makedirs(out_dir, exist_ok=True)
     try:
-        for nn, run_id in case_runs():
-            result = replay_case(nn, run_id, jar, proxy, settings)
+        for nn, folder, run_id in case_runs(include_retests):
+            result = replay_case(nn, folder, run_id, jar, proxy, settings)
             result.update({"label": label, "replayed_at": datetime.datetime.now().isoformat(timespec="seconds"),
                            "jar_sha256": jar_sha,
                            "settings": dict(settings, OLLAMA="local Ollama through the counting proxy")})
@@ -208,16 +219,24 @@ def normalize(text):
     return re.sub(r"expires in \d+ days?", "expires in <n> days", text)
 
 
-def compare_kuma(label):
+def official_step(folder, run_id, i):
+    """The official submission of step i: the committed evidence copy, else the runner's results folder."""
+    for path in (os.path.join(EVIDENCE, "runs", folder, "step-%04d.json" % i),
+                 os.path.join(RESULTS, ".kuma", "runs", run_id, "submissions", "step-%04d.json" % i)):
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)["output"]
+    sys.exit("official step %d not found for %s" % (i, run_id))
+
+
+def compare_kuma(label, include_retests=False):
     """Writes Stage3/evidence/replay/<label>/kuma-comparison.md: each replayed answer next to the official run's."""
     rows, counts = [], {}
-    for nn, run_id in case_runs():
+    for nn, folder, run_id in case_runs(include_retests):
         with open(os.path.join(EVIDENCE, "replay", label, "case-%s.json" % nn), encoding="utf-8") as f:
             replay = json.load(f)
         for i, step in enumerate(replay["steps"]):
-            path = os.path.join(EVIDENCE, "runs", "case-" + nn, "step-%04d.json" % i)
-            with open(path, encoding="utf-8") as f:
-                official = json.load(f)["output"]
+            official = official_step(folder, run_id, i)
             if step["answer"] == official:
                 verdict = "identical"
             elif normalize(step["answer"]) == normalize(official):
@@ -234,7 +253,7 @@ def compare_kuma(label):
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("# Replay '%s' compared with the official KUMA runs\n\n" % label)
         f.write("Generated by `kuma/replay_cases.py --compare-kuma %s`. The official answers are the `output` of"
-                " `Stage3/evidence/runs/case-NN/step-NNNN.json`. Dates and \"expires in N days\" are ignored"
+                " `Stage3/evidence/runs/<case-NN or retest-NN>/step-NNNN.json`. Dates and \"expires in N days\" are ignored"
                 " because the starting state's expiry dates are relative to the day of the run.\n\n" % label)
         f.write("Summary: " + ", ".join("%s: %d" % (k, v) for k, v in sorted(counts.items())) + ".\n\n")
         f.write("| Case | Step | Model calls (replay) | Verdict | Official answer (first line) |"
@@ -245,12 +264,16 @@ def compare_kuma(label):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--label", choices=["before", "after"])
-    parser.add_argument("--compare-kuma", choices=["before", "after"])
+    parser.add_argument("--label")
+    parser.add_argument("--compare-kuma")
+    parser.add_argument("--include-retests", action="store_true")
     args = parser.parse_args()
+    for value in (args.label, args.compare_kuma):
+        if value is not None and not LABEL.match(value):
+            parser.error("a label is lower-case letters, digits and '-', with at most one '/': " + value)
     if args.label:
-        run(args.label)
+        run(args.label, args.include_retests)
     if args.compare_kuma:
-        compare_kuma(args.compare_kuma)
+        compare_kuma(args.compare_kuma, args.include_retests)
     if not args.label and not args.compare_kuma:
         parser.error("give --label and/or --compare-kuma")

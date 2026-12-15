@@ -36,6 +36,8 @@ Each official Case has its own folder, `runs/case-NN/` (`case-01`, `case-02`, ..
 | `run_<id>.json` | `run_<id>.json`: the Judge report |
 | `step-0000.json`, `step-0001.json`, ... | `.kuma/runs/run_<id>/submissions/step-NNNN.json`: one submission per Input |
 
+Official retests use the same files in `runs/retest-NN/` (`retest-01`, ...).
+
 Nothing else from `results/` or `.kuma/` is copied; in particular, local preflight runs are not. The Case table in Section 4.3 of the report and each review in `Stage3/reviews/case-NN-review.md` link to these files. Each review says whether anything was replaced with `[REDACTED]`.
 
 The folder is named `runs/`, not `results/`, because `.gitignore` ignores every folder named `results/` (and every `.kuma/` folder) so that raw output is never committed by accident.
@@ -50,3 +52,5 @@ The folder is named `runs/`, not `results/`, because `.gitignore` ignores every 
 Model calls are counted by a small proxy between MealMind and Ollama that forwards every request unchanged. Java runs in an empty temporary folder, so no `.env` file is read, and `KUMA_*`, `DEFUZEX_*` and `OTEL_*` variables are removed from its environment. No key, token or OTLP header is involved. `kuma-comparison.md` in each folder compares every replayed answer with the official run's answer.
 
 `replay/after-run2/` is a second replay of the fixed jar, made only to show how much the model's answers vary between runs (its `label` field says `after-run2`; it has no comparison file). `replay/before-after.md` compares all 30 steps before and after the fix, with the root cause (A to O, report §4.6) and my verdict for each.
+
+`replay/round2/` holds improvement round 2: `before/`, `after/` and `after-run2/` replay the ten Cases and, as Case 11, official retest 01 (`replay-cases.ps1 -IncludeRetests`); `before-after.md` lists the steps that changed.
