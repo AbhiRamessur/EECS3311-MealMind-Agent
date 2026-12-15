@@ -331,4 +331,4 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not verified:** the official KUMA retest and the Judge's view of the new answers; the telemetry of the AFTER answers (the replay sends no `otlp`); answers of models other than `llama3`.
 
-**How I reviewed it:** TO CONFIRM BY ME
+**How I reviewed it:** I reviewed before-after.md and verified three specific steps against the saved evaluation evidence: Case 4 Step 3 now properly routes to undo, Case 9 Step 2 now applies the Monday edit as expected, and Case 2 Step 3 got worse (the profile is shown instead of a refusal). I also read the requirement.md diff between commits c509379 and d88bbaf.

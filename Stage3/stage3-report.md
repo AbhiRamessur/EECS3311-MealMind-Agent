@@ -269,6 +269,8 @@ The entries below are representative excerpts; the complete, dated log is `Stage
 - **Fix F narrowed.** The first version of F (drop every "missing" name the chosen intent does not allow) made the existing test `EvalAiRouterTest.malformedOrUnknownClassificationsChangeNothing` fail, because it expects a reply with the made-up name "everything" to be rejected. Claude Code stopped and asked. I chose the narrower rule: drop a name only when it is a real argument of some other intent, and keep rejecting any other name. The existing test passes unchanged.
 - **Causes D, G, H, L and N deferred**, as decided before the round (Section 5.2).
 
+*How I reviewed it:* I reviewed before-after.md and verified three specific steps against the saved evaluation evidence: Case 4 Step 3 now properly routes to undo, Case 9 Step 2 now applies the Monday edit as expected, and Case 2 Step 3 got worse (the profile is shown instead of a refusal). I also read the requirement.md diff between commits c509379 and d88bbaf.
+
 Later integration steps (the Docker image on Java 21, `requirement.md`, preflight and the KUMA runs): PENDING in this section; the Docker image, `requirement.md` and preflight are DONE in Section 1.5 and collaboration log entry 4.
 
 ### 2.3 Verifying the result
