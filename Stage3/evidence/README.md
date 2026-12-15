@@ -39,3 +39,12 @@ Each official Case has its own folder, `runs/case-NN/` (`case-01`, `case-02`, ..
 Nothing else from `results/` or `.kuma/` is copied; in particular, local preflight runs are not. The Case table in Section 4.3 of the report and each review in `Stage3/reviews/case-NN-review.md` link to these files. Each review says whether anything was replaced with `[REDACTED]`.
 
 The folder is named `runs/`, not `results/`, because `.gitignore` ignores every folder named `results/` (and every `.kuma/` folder) so that raw output is never committed by accident.
+
+## Local replay of the ten Cases
+
+`replay/before/` and `replay/after/` hold local replays of the ten official Cases, made with `kuma/replay-cases.ps1` (helper `kuma/replay_cases.py`) before and after the improvement round. For each Case the tool starts one `java -jar target/mealmind.jar --eval-session` process, sends the three step prompts as three JSON lines in order, as the KUMA runner does but without an `otlp` object, and saves `case-NN.json`:
+
+- the Case number, run id, title, exit code, the jar's SHA-256 and the model settings (local Ollama `llama3`, 60 s per call);
+- per step: the step id, the prompt, the answer, the number of model calls and a note when the model was involved, because model answers are not deterministic.
+
+Model calls are counted by a small proxy between MealMind and Ollama that forwards every request unchanged. Java runs in an empty temporary folder, so no `.env` file is read, and `KUMA_*`, `DEFUZEX_*` and `OTEL_*` variables are removed from its environment. No key, token or OTLP header is involved. `kuma-comparison.md` in each folder compares every replayed answer with the official run's answer.

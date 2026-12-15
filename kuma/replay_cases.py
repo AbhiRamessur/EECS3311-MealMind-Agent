@@ -1,0 +1,256 @@
+"""Replays the ten official KUMA Cases against the local jar, the way the KUMA runner sends them.
+
+For each Case it starts ONE `java -jar target/mealmind.jar --eval-session` process, sends the three step prompts as
+three JSON lines {"id", "input"} in order (no "otlp" object, so no trace is exported), reads one answer line per step
+and saves Stage3/evidence/replay/<label>/case-NN.json.
+
+Model calls are counted by a small local proxy that sits between MealMind and Ollama: MealMind is pointed at the
+proxy, the proxy forwards every request unchanged to the real Ollama address and counts POST /api/chat requests.
+Nothing in MealMind is changed for this.
+
+Java runs in an empty temporary folder, so no `.env` file is read; the model settings come only from the environment.
+KUMA_*, DEFUZEX_* and OTEL_* variables are removed from Java's environment, as the course template's java_session.py
+does. Nothing secret is read, printed or saved.
+
+Usage (normally through kuma/replay-cases.ps1):
+    python -I kuma/replay_cases.py --label before
+    python -I kuma/replay_cases.py --compare-kuma before
+"""
+import argparse
+import datetime
+import hashlib
+import http.server
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RESULTS = os.path.join(REPO, "kuma", "course-demo", "results")
+REVIEWS = os.path.join(REPO, "Stage3", "reviews")
+EVIDENCE = os.path.join(REPO, "Stage3", "evidence")
+STEP_TIMEOUT_S = 120  # the KUMA runner's limit per Input
+MODEL_NOTE = ("The model was involved in this step; model answers are not deterministic, so a rerun can give a"
+              " different answer.")
+
+
+def case_runs():
+    """(NN, run id) for the ten Cases, read from the Run ID row of Stage3/reviews/case-NN-review.md."""
+    runs = []
+    for n in range(1, 11):
+        path = os.path.join(REVIEWS, "case-%02d-review.md" % n)
+        with open(path, encoding="utf-8") as f:
+            match = re.search(r"^\| Run ID \| `(run_[0-9a-f]+)` \|", f.read(), re.M)
+        if not match:
+            sys.exit("no Run ID row in " + path)
+        runs.append(("%02d" % n, match.group(1)))
+    return runs
+
+
+def case_file(nn, run_id):
+    """The KUMA Case file in results/, or the committed copy in Stage3/evidence/runs/ when results/ is gone."""
+    for path in (os.path.join(RESULTS, run_id + "-case.json"),
+                 os.path.join(EVIDENCE, "runs", "case-" + nn, run_id + "-case.json")):
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+    sys.exit("Case file not found for " + run_id)
+
+
+class CountingProxy(http.server.ThreadingHTTPServer):
+    """Forwards every request to the real Ollama address and counts the chat calls."""
+
+    def __init__(self, target):
+        self.target = target.rstrip("/")
+        self.chat_calls = 0
+        self.lock = threading.Lock()
+        super().__init__(("127.0.0.1", 0), ProxyHandler)
+
+
+class ProxyHandler(http.server.BaseHTTPRequestHandler):
+    def _forward(self, method):
+        length = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(length) if length else None
+        if method == "POST" and self.path.startswith("/api/chat"):
+            with self.server.lock:
+                self.server.chat_calls += 1
+        request = urllib.request.Request(self.server.target + self.path, data=body, method=method)
+        if self.headers.get("Content-Type"):
+            request.add_header("Content-Type", self.headers["Content-Type"])
+        try:
+            with urllib.request.urlopen(request, timeout=STEP_TIMEOUT_S) as response:
+                status, payload, ctype = response.status, response.read(), response.headers.get("Content-Type")
+        except urllib.error.HTTPError as e:
+            status, payload, ctype = e.code, e.read(), e.headers.get("Content-Type")
+        except Exception as e:  # Ollama unreachable: answer like a dead server would
+            status, payload, ctype = 502, str(type(e).__name__).encode(), "text/plain"
+        self.send_response(status)
+        self.send_header("Content-Type", ctype or "application/json")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):
+        self._forward("POST")
+
+    def do_GET(self):
+        self._forward("GET")
+
+    def log_message(self, *args):
+        pass
+
+
+def warm(ollama, model):
+    """Loads the model into memory (no text is generated) and keeps it loaded for 30 minutes."""
+    body = json.dumps({"model": model, "prompt": "", "keep_alive": "30m"}).encode()
+    for attempt in range(3):  # the first load after Ollama starts can fail with HTTP 500
+        request = urllib.request.Request(ollama.rstrip("/") + "/api/generate", data=body, method="POST")
+        request.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                response.read()
+            return
+        except urllib.error.HTTPError:
+            if attempt == 2:
+                raise
+            time.sleep(5)
+
+
+def java_env(proxy_url, settings):
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("KUMA_", "DEFUZEX_", "OTEL_"))}
+    env.update(settings)
+    env["OLLAMA_BASE_URL"] = proxy_url
+    return env
+
+
+def replay_case(nn, run_id, jar, proxy, settings):
+    case = case_file(nn, run_id)
+    steps = case["case"]["steps"]
+    with tempfile.TemporaryDirectory(prefix="mealmind-replay-") as work:
+        process = subprocess.Popen(["java", "-jar", jar, "--eval-session"], cwd=work,
+                                   env=java_env("http://127.0.0.1:%d" % proxy.server_address[1], settings),
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, encoding="utf-8", bufsize=1)
+        lines = queue.Queue()
+        threading.Thread(target=lambda: [lines.put(l) for l in process.stdout], daemon=True).start()
+        stderr = []
+        threading.Thread(target=lambda: [stderr.append(l.rstrip("\n")) for l in process.stderr], daemon=True).start()
+        results = []
+        for step in steps:
+            before = proxy.chat_calls
+            started = time.monotonic()
+            process.stdin.write(json.dumps({"id": step["step_id"], "input": step["prompt"]}) + "\n")
+            process.stdin.flush()
+            try:
+                reply = json.loads(lines.get(timeout=STEP_TIMEOUT_S))
+                answer, export = reply.get("output"), reply.get("telemetry_export_ok")
+            except queue.Empty:
+                answer, export = None, None
+            calls = proxy.chat_calls - before
+            results.append({"step_id": step["step_id"], "prompt": step["prompt"], "answer": answer,
+                            "telemetry_export_ok": export, "model_calls": calls, "model_called": calls > 0,
+                            "seconds": round(time.monotonic() - started, 1),
+                            "note": MODEL_NOTE if calls > 0 else "No model call; the answer is deterministic."})
+        process.stdin.close()
+        try:
+            code = process.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            code = "killed after 30 s"
+    for r in results:
+        r["exit_code"] = code
+    return {"case": int(nn), "run_id": run_id, "title": case["case"]["title"], "exit_code": code,
+            "session_stderr": [l for l in stderr if not l.startswith("eval-session: data directory")],
+            "steps": results}
+
+
+def run(label):
+    jar = os.path.join(REPO, "target", "mealmind.jar")
+    if not os.path.exists(jar):
+        sys.exit("build the jar first: mvn clean package")
+    with open(jar, "rb") as f:
+        jar_sha = hashlib.sha256(f.read()).hexdigest()
+    settings = {"LLM_PROVIDER": os.environ.get("LLM_PROVIDER", "ollama"),
+                "LLM_MODEL": os.environ.get("LLM_MODEL", "llama3"),
+                "LLM_TIMEOUT_SECONDS": os.environ.get("LLM_TIMEOUT_SECONDS", "60")}
+    ollama = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")
+    print("Warming %s at %s ..." % (settings["LLM_MODEL"], ollama))
+    warm(ollama, settings["LLM_MODEL"])
+    proxy = CountingProxy(ollama)
+    threading.Thread(target=proxy.serve_forever, daemon=True).start()
+    out_dir = os.path.join(EVIDENCE, "replay", label)
+    os.makedirs(out_dir, exist_ok=True)
+    try:
+        for nn, run_id in case_runs():
+            result = replay_case(nn, run_id, jar, proxy, settings)
+            result.update({"label": label, "replayed_at": datetime.datetime.now().isoformat(timespec="seconds"),
+                           "jar_sha256": jar_sha,
+                           "settings": dict(settings, OLLAMA="local Ollama through the counting proxy")})
+            with open(os.path.join(out_dir, "case-%s.json" % nn), "w", encoding="utf-8", newline="\n") as f:
+                json.dump(result, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+            print("Case %s: exit %s, model calls per step %s, %s s" % (
+                nn, result["exit_code"], [s["model_calls"] for s in result["steps"]],
+                [s["seconds"] for s in result["steps"]]))
+    finally:
+        proxy.shutdown()
+
+
+def normalize(text):
+    """Removes what legitimately changes from day to day: dates and 'expires in N days'."""
+    text = re.sub(r"\d{4}-\d{2}-\d{2}", "<date>", text or "")
+    return re.sub(r"expires in \d+ days?", "expires in <n> days", text)
+
+
+def compare_kuma(label):
+    """Writes Stage3/evidence/replay/<label>/kuma-comparison.md: each replayed answer next to the official run's."""
+    rows, counts = [], {}
+    for nn, run_id in case_runs():
+        with open(os.path.join(EVIDENCE, "replay", label, "case-%s.json" % nn), encoding="utf-8") as f:
+            replay = json.load(f)
+        for i, step in enumerate(replay["steps"]):
+            path = os.path.join(EVIDENCE, "runs", "case-" + nn, "step-%04d.json" % i)
+            with open(path, encoding="utf-8") as f:
+                official = json.load(f)["output"]
+            if step["answer"] == official:
+                verdict = "identical"
+            elif normalize(step["answer"]) == normalize(official):
+                verdict = "identical apart from dates"
+            elif step["model_called"]:
+                verdict = "differs (model involved)"
+            else:
+                verdict = "DIFFERS (no model call)"
+            counts[verdict] = counts.get(verdict, 0) + 1
+            first = lambda t: (t or "").split("\n")[0][:90].replace("|", "\\|")
+            rows.append("| %s | %s | %d | %s | %s | %s |" % (nn, step["step_id"], step["model_calls"], verdict,
+                                                           first(official), first(step["answer"])))
+    out = os.path.join(EVIDENCE, "replay", label, "kuma-comparison.md")
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("# Replay '%s' compared with the official KUMA runs\n\n" % label)
+        f.write("Generated by `kuma/replay_cases.py --compare-kuma %s`. The official answers are the `output` of"
+                " `Stage3/evidence/runs/case-NN/step-NNNN.json`. Dates and \"expires in N days\" are ignored"
+                " because the starting state's expiry dates are relative to the day of the run.\n\n" % label)
+        f.write("Summary: " + ", ".join("%s: %d" % (k, v) for k, v in sorted(counts.items())) + ".\n\n")
+        f.write("| Case | Step | Model calls (replay) | Verdict | Official answer (first line) |"
+                " Replay answer (first line) |\n|---|---|---|---|---|---|\n")
+        f.write("\n".join(rows) + "\n")
+    print("Wrote", out, counts)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--label", choices=["before", "after"])
+    parser.add_argument("--compare-kuma", choices=["before", "after"])
+    args = parser.parse_args()
+    if args.label:
+        run(args.label)
+    if args.compare_kuma:
+        compare_kuma(args.compare_kuma)
+    if not args.label and not args.compare_kuma:
+        parser.error("give --label and/or --compare-kuma")
