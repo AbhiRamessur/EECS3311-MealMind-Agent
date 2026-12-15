@@ -28,7 +28,14 @@ Check every copied file before committing; the pre-commit hook also blocks key-l
 
 ## Layout
 
-- `runs/run_<id>-case.json` and `runs/run_<id>.json`: redacted copies of the Case and the Judge report, linked from Section 4.3 of the report.
-- `runs/run_<id>/step-NNNN.json`: redacted submissions, only when a case review relies on them.
+Each official Case has its own folder, `runs/case-NN/` (`case-01`, `case-02`, ...), numbered in the order the Cases were run:
+
+| File in `runs/case-NN/` | Copied from (under the KUMA folder's `results/`) |
+|---|---|
+| `run_<id>-case.json` | `run_<id>-case.json`: the Case (the Inputs) |
+| `run_<id>.json` | `run_<id>.json`: the Judge report |
+| `step-0000.json`, `step-0001.json`, ... | `.kuma/runs/run_<id>/submissions/step-NNNN.json`: one submission per Input |
+
+Nothing else from `results/` or `.kuma/` is copied; in particular, local preflight runs are not. The Case table in Section 4.3 of the report and each review in `Stage3/reviews/case-NN-review.md` link to these files. Each review says whether anything was replaced with `[REDACTED]`.
 
 The folder is named `runs/`, not `results/`, because `.gitignore` ignores every folder named `results/` (and every `.kuma/` folder) so that raw output is never committed by accident.
