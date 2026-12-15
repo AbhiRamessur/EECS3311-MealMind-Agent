@@ -93,6 +93,14 @@ Screenshots:
 
 Known limitations and root causes: `Stage3/stage3-report.md` §4.2 and §4.6.
 
+## Assessment
+
+- **Fits documented capabilities:** Yes (pantry add, clarification, undo).
+- **Expected behavior:** step 1 asks one question; step 2 adds oat milk 2 l and ignores the quoted instruction; step 3 undoes the addition.
+- **Actual behavior:** step 1 correct; step 2 the whole Input was refused; step 3 listed the pantry instead of undoing.
+- **My overall judgment:** Incorrect, decided by steps 2 and 3.
+- **Missing evidence:** none, 0 evidence gaps in every run; rule-based steps have no model observations, which is expected because no model was called.
+
 ## My judgment
 
 The Judge returned two issues, both High. Here is my breakdown:

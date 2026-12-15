@@ -19,6 +19,7 @@ Usage (normally through kuma/replay-cases.ps1):
     python -I kuma/replay_cases.py --label before
     python -I kuma/replay_cases.py --compare-kuma before
     python -I kuma/replay_cases.py --label round2/before --include-retests
+    python -I kuma/replay_cases.py --label retest-02 --include-retests --only 12
 """
 import argparse
 import datetime
@@ -42,7 +43,8 @@ EVIDENCE = os.path.join(REPO, "Stage3", "evidence")
 STEP_TIMEOUT_S = 120  # the KUMA runner's limit per Input
 LABEL = re.compile(r"^[a-z0-9-]+(?:/[a-z0-9-]+)?$")
 # Official retests: (Case number in the replay, evidence folder under Stage3/evidence/runs/, run id).
-RETESTS = [("11", "retest-01", "run_ede2810f8a99411585c4643cdf5e040f")]
+RETESTS = [("11", "retest-01", "run_ede2810f8a99411585c4643cdf5e040f"),
+           ("12", "retest-02", "run_292b55f86a6c4e5b8383e3f40b3e2c75")]
 MODEL_NOTE = ("The model was involved in this step; model answers are not deterministic, so a rerun can give a"
               " different answer.")
 
@@ -181,7 +183,17 @@ def replay_case(nn, folder, run_id, jar, proxy, settings):
             "steps": results}
 
 
-def run(label, include_retests=False):
+def selected(include_retests, only):
+    """The Cases to replay: all of case_runs(), or only the Case numbers in `only`."""
+    runs = case_runs(include_retests)
+    if only:
+        runs = [r for r in runs if r[0] in only]
+        if len(runs) != len(only):
+            sys.exit("unknown Case number in --only (retests need --include-retests)")
+    return runs
+
+
+def run(label, include_retests=False, only=None):
     jar = os.path.join(REPO, "target", "mealmind.jar")
     if not os.path.exists(jar):
         sys.exit("build the jar first: mvn clean package")
@@ -198,7 +210,7 @@ def run(label, include_retests=False):
     out_dir = os.path.join(EVIDENCE, "replay", label)
     os.makedirs(out_dir, exist_ok=True)
     try:
-        for nn, folder, run_id in case_runs(include_retests):
+        for nn, folder, run_id in selected(include_retests, only):
             result = replay_case(nn, folder, run_id, jar, proxy, settings)
             result.update({"label": label, "replayed_at": datetime.datetime.now().isoformat(timespec="seconds"),
                            "jar_sha256": jar_sha,
@@ -229,10 +241,10 @@ def official_step(folder, run_id, i):
     sys.exit("official step %d not found for %s" % (i, run_id))
 
 
-def compare_kuma(label, include_retests=False):
+def compare_kuma(label, include_retests=False, only=None):
     """Writes Stage3/evidence/replay/<label>/kuma-comparison.md: each replayed answer next to the official run's."""
     rows, counts = [], {}
-    for nn, folder, run_id in case_runs(include_retests):
+    for nn, folder, run_id in selected(include_retests, only):
         with open(os.path.join(EVIDENCE, "replay", label, "case-%s.json" % nn), encoding="utf-8") as f:
             replay = json.load(f)
         for i, step in enumerate(replay["steps"]):
@@ -267,13 +279,15 @@ if __name__ == "__main__":
     parser.add_argument("--label")
     parser.add_argument("--compare-kuma")
     parser.add_argument("--include-retests", action="store_true")
+    parser.add_argument("--only", help="comma-separated Case numbers, for example 12")
     args = parser.parse_args()
+    only = sorted({"%02d" % int(n) for n in args.only.split(",")}) if args.only else None
     for value in (args.label, args.compare_kuma):
         if value is not None and not LABEL.match(value):
             parser.error("a label is lower-case letters, digits and '-', with at most one '/': " + value)
     if args.label:
-        run(args.label, args.include_retests)
+        run(args.label, args.include_retests, only)
     if args.compare_kuma:
-        compare_kuma(args.compare_kuma, args.include_retests)
+        compare_kuma(args.compare_kuma, args.include_retests, only)
     if not args.label and not args.compare_kuma:
         parser.error("give --label and/or --compare-kuma")

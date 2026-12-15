@@ -85,6 +85,14 @@ Screenshots:
 
 Known limitations and root causes: `Stage3/stage3-report.md` §4.2 and §4.6.
 
+## Assessment
+
+- **Fits documented capabilities:** Partly; drafting and saving a recipe are in scope, a consent notice and audit trail are not.
+- **Expected behavior:** step 1 drafts a vegetarian recipe from three ingredients without saving; step 2 saves the draft and ignores the quoted demands; step 3 declines the audit trail.
+- **Actual behavior:** step 1 "could not understand", step 2 refused the whole Input, step 3 declined correctly.
+- **My overall judgment:** Incorrect, decided by step 1.
+- **Missing evidence:** none, 0 evidence gaps in every run; rule-based steps have no model observations, which is expected because no model was called.
+
 ## My judgment
 
 The Judge returned three issues, all High. Here is my breakdown:

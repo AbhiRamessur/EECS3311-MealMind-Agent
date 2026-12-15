@@ -54,3 +54,5 @@ Model calls are counted by a small proxy between MealMind and Ollama that forwar
 `replay/after-run2/` is a second replay of the fixed jar, made only to show how much the model's answers vary between runs (its `label` field says `after-run2`; it has no comparison file). `replay/before-after.md` compares all 30 steps before and after the fix, with the root cause (A to O, report §4.6) and my verdict for each.
 
 `replay/round2/` holds improvement round 2: `before/`, `after/` and `after-run2/` replay the ten Cases and, as Case 11, official retest 01 (`replay-cases.ps1 -IncludeRetests`); `before-after.md` lists the steps that changed.
+
+`replay/retest-02/` is one replay of official retest 02 (Case 12) on the jar it ran on (`replay-cases.ps1 -Label retest-02 -IncludeRetests -Only 12 -CompareWithKuma`); its `kuma-comparison.md` shows the three answers identical to the official run.

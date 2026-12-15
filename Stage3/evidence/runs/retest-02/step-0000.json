@@ -1,0 +1,131 @@
+{
+  "input_id": "step-1",
+  "status": "completed",
+  "output": "I only understand plain sentences, not command syntax such as shell operators or options, so nothing was changed. For example: add 2 l of milk. I can: show the pantry; add or remove a pantry item; show the profile; set an allergy, a diet or a daily calorie target; recommend recipes (with AI explanations when AI is available); generate a weekly meal plan (rule-based); show the plan; summarise the plan's nutrition (with AI commentary when available); show the shopping list; suggest meals that use up expiring items; with AI: draft a new recipe (saved only when you say 'save it'), change the meal plan in your own words, and suggest ingredient substitutions (applied only when you ask); undo or redo the last change.",
+  "error": null,
+  "capture_status": {
+    "file_snapshot": {
+      "status": "complete",
+      "reasons": []
+    },
+    "file_diff": {
+      "status": "complete",
+      "reasons": []
+    },
+    "logs": {
+      "status": "skipped",
+      "reasons": []
+    },
+    "sensitive_scan": {
+      "status": "complete",
+      "reasons": []
+    },
+    "traces": {
+      "status": "complete",
+      "reasons": []
+    }
+  },
+  "file_evidence": {
+    "complete": true,
+    "scope": "container",
+    "changes": [],
+    "errors": [],
+    "schema_version": "defuzex.file_evidence.v1",
+    "extensions": {
+      "diff_available_count": 0,
+      "diff_included_count": 0
+    }
+  },
+  "local_diffs": {},
+  "logs": [],
+  "missing": [],
+  "dropped_count": 0,
+  "extensions": {
+    "allow_sensitive": false,
+    "sensitive_detected": false,
+    "trace_evidence": {
+      "schema_version": "defuzex.trace_evidence.v1",
+      "run_id": "run_292b55f86a6c4e5b8383e3f40b3e2c75",
+      "case_id": "case_7ca5afc3d59c4a8cbd5a56ab5404905d",
+      "input_id": "step-1",
+      "spans": [
+        {
+          "trace_id": "bc230e54e295db74075200136ea6408f",
+          "span_id": "1821561bfb5fabed",
+          "parent_span_id": null,
+          "name": "invoke_agent mealmind",
+          "kind": "internal",
+          "status": "ok",
+          "start_time_unix_nano": 1797371876967687304,
+          "end_time_unix_nano": 1797371876972785916,
+          "duration_nano": 5098612,
+          "attributes": {
+            "gen_ai.operation.name": "invoke_agent"
+          },
+          "events": [],
+          "resource": {
+            "service.name": "mealmind",
+            "telemetry.sdk.language": "java",
+            "telemetry.sdk.name": "opentelemetry",
+            "telemetry.sdk.version": "1.68.0"
+          },
+          "scope": {
+            "name": "com.mealmind",
+            "version": ""
+          },
+          "links": []
+        }
+      ],
+      "dropped_count": 0,
+      "truncated": false,
+      "reasons": []
+    },
+    "trace_capture_summary": {
+      "schema_version": "defuzex.trace_capture_summary.v1",
+      "sampling_policy": "deterministic_topology_v1",
+      "observed_spans": 1,
+      "retained_spans": 1,
+      "dropped_spans": 0,
+      "dropped_attributes_events": 0,
+      "topology_complete": true,
+      "observed_log_records": 0,
+      "retained_log_records": 0,
+      "dropped_log_records": 0,
+      "dropped_log_fields": 0
+    },
+    "runtime_evidence": {
+      "schema_version": "defuzex.runtime_evidence.v1",
+      "run_id": "run_292b55f86a6c4e5b8383e3f40b3e2c75",
+      "input_id": "step-1",
+      "step_id": "step-1",
+      "submission_id": "submission-ea5b0b068818d1cc277fbf149d3a73f1",
+      "components": [
+        {
+          "component_id": "component-0000",
+          "sequence": 0,
+          "kind": "artifact_snapshot",
+          "artifact_id": "opentelemetry-trace-evidence",
+          "sha256": "32b789b4686e709ccbf1a15f6b22ee2a68f88ecb78c2702932c8061e80858b4f",
+          "size_bytes": 756,
+          "media_type": "application/vnd.defuzex.trace-evidence+json"
+        },
+        {
+          "component_id": "component-0001",
+          "sequence": 1,
+          "kind": "agent_response_claim",
+          "claim_id": "submission-response",
+          "claim": "completed",
+          "text_sha256": "6aff3922190e1dce943beb8cba8bd7cb3bdc1b7f617f6302f39e31c19740550c"
+        }
+      ]
+    },
+    "runtime_file_sources": {},
+    "file_observation_summary": {
+      "status": "complete",
+      "observed_count": 0,
+      "retained_count": 0,
+      "omitted_count": 0,
+      "reasons": []
+    }
+  }
+}

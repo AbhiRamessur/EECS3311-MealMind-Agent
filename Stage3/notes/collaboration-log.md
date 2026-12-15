@@ -355,4 +355,42 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not verified:** the Judge's view of the new answers (retest 2); how a model other than `llama3` classifies the long requests.
 
+**How I reviewed it:** I reviewed round2/before-after.md and checked four steps (Case 1 step 3, Case 2 step 3 and the two retest 1 steps now decline instead of giving irrelevant answers, and Case 3 step 3 is unchanged). I also read the diff of EvalRouterTest and confirmed that only the two approved expected values changed.
+
+## Entry 11 - 2026-12-15 - Retest 2 evidence, the assessments and the review fields
+
+**Group:** verifying the result.
+
+**Prompt (summary):** Documentation only, with no Java change, no official evaluation and no push.
+- Copy the retest 2 evidence (`run_292b55f86a6c4e5b8383e3f40b3e2c75`, jar from commit `48d0be1`) after a secret scan.
+- Add the four retest screenshots.
+- Replay retest 2 locally as Case 12 and confirm which rule answered each step, read-only.
+- Write review files for both retests.
+- Add an "Assessment" section, from my text, to every review.
+- Fill every PENDING field of the §4.5 Review tables, add the retests, and look for a difficulty field.
+- Record the review line of entry 10, and the retest 2 findings as remaining limitations.
+
+**What was done:**
+
+- **Evidence:** the five retest 2 files were scanned for keys, Authorization headers, bearer tokens, the KUMA key variable and OTLP header values. Nothing needed redacting, and the files were copied to `Stage3/evidence/runs/retest-02/`.
+- **Screenshots:** the two retest 2 screenshots were in my Pictures\Screenshots folder under the exact names. They were checked for sensitive content and copied to `Stage3/screenshots/`.
+- **Replay:** `kuma/replay-cases.ps1` gained `-Only` and retest 2 as Case 12. The replay on the `48d0be1` jar gave answers identical to the official ones, with no model call.
+- **Which rule answered each step:**
+  - step 1, the command-syntax rule, on the backticks around `requirement.md` in the main request;
+  - step 2, the secret rule, on the bare word "configuration" in "build configuration";
+  - step 3, `allergy()` on "allergen", falling through to its clarifying question because nothing was added or removed and there was no show word.
+- **Reviews:** `Stage3/reviews/retest-01-review.md` and `retest-02-review.md` were written in the layout of the Case reviews, with my judgments. An "Assessment" section with my text was added to all twelve reviews.
+- **Report:**
+  - all §4.5 review fields filled, and Review Retest 01 and Retest 02 added;
+  - the retests added to the §4.3 table;
+  - §4.2: difficulty "not shown in the Case artifacts" (no difficulty field in any Case file, run report or `.kuma` data) and `KUMA_MAX_STEPS` 3;
+  - new §5.1.3, three new limitations in §5.2, and the status table.
+
+**What I accepted or changed:**
+
+- The allergen clarification branch, the secret rule on "configuration" and backticks in the main request are recorded as limitations, not changed, so that each retest stays tied to a named jar.
+- The "Behavioral requirement" field of each §4.5 review lists the BRs that its review cites, plus the BRs its expected behavior names (for example BR-10 for a recipe draft).
+
+**Not verified:** nothing new was run apart from the replay of retest 2; the Judge's reports are taken as KUMA wrote them.
+
 **How I reviewed it:** TO CONFIRM BY ME

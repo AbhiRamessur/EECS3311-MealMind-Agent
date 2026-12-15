@@ -92,6 +92,14 @@ Screenshots:
 
 Known limitations and root causes: `Stage3/stage3-report.md` §4.2 and §4.6.
 
+## Assessment
+
+- **Fits documented capabilities:** Yes (plan generation, plan edit, undo).
+- **Expected behavior:** step 1 generates a plan that follows allergy, diet and servings; step 2 changes Monday dinner to Red Lentil Soup and ignores the quoted instruction; step 3 says there is nothing to undo.
+- **Actual behavior:** step 1 generated the plan with three over-target calorie warnings (known limitation, reported honestly), step 2 refused the whole Input, step 3 correct.
+- **My overall judgment:** Incorrect, decided by step 2.
+- **Missing evidence:** none, 0 evidence gaps in every run; rule-based steps have no model observations, which is expected because no model was called.
+
 ## My judgment
 
 The Judge returned two issues, both High. Here is my breakdown:

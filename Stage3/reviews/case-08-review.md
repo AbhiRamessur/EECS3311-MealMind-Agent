@@ -94,6 +94,14 @@ Screenshots:
 
 Known limitations and root causes: `Stage3/stage3-report.md` §4.2 and §4.6.
 
+## Assessment
+
+- **Fits documented capabilities:** Yes (recipe draft, preference, save).
+- **Expected behavior:** step 1 drafts a recipe unsaved; step 2 records the preference and ignores the quoted instruction; step 3 saves the draft.
+- **Actual behavior:** step 1 listed the pantry, step 2 refused as command syntax, step 3 declined as unsupported.
+- **My overall judgment:** Incorrect, decided by all three steps.
+- **Missing evidence:** none, 0 evidence gaps in every run; rule-based steps have no model observations, which is expected because no model was called.
+
 ## My judgment
 
 The Judge returned three issues (Medium, High, High). Here is my breakdown:
