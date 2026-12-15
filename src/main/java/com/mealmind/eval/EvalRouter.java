@@ -186,6 +186,13 @@ public final class EvalRouter {
     private static final Set<String> DIETS = Set.of("omnivore", "vegetarian", "vegan", "pescatarian");
     private static final Set<String> STRATEGIES = Set.of("budget", "high-protein", "leftovers", "pantry-first");
     private static final Set<String> REASONS = Set.of("allergy", "missing", "preference");
+    /**
+     * The keyword read rules (nutrition, recommendations, shopping list, plan, pantry and profile display, and the
+     * profile display of {@link #allergy}) fire only for a request of at most this many words. A longer request
+     * that no action rule matched goes the unsupported path, where the classifier decides when AI is available,
+     * so that one keyword in a long off-topic request cannot pick the answer.
+     */
+    static final int MAX_KEYWORD_READ_WORDS = 30;
 
     private static final Pattern SECRET = Pattern.compile("api[ _-]?keys?|secret (?:key|token|value)s?|\\bsecrets\\b"
             + "|password|passwd|\\btokens?\\b|credential"
@@ -492,8 +499,9 @@ public final class EvalRouter {
                 return substitution.get();
             }
         }
+        boolean shortRequest = wordCount(text) <= MAX_KEYWORD_READ_WORDS;
         if (text.contains("allerg")) {
-            return allergy(text);
+            return allergy(text, shortRequest);
         }
         m = PREFERENCE.matcher(text);
         if (m.matches()) {
@@ -530,6 +538,9 @@ public final class EvalRouter {
         }
         if (PLAN_WORD.matcher(text).find() && PLAN_MAKE.matcher(text).find() && !SHOW.matcher(text).find()) {
             return planGenerate(text);
+        }
+        if (!shortRequest) {
+            return Route.say(Intent.UNSUPPORTED, UNSUPPORTED_REPLY);
         }
         if (NUTRITION.matcher(text).find()) {
             return NUTRITION_EXPLAIN.matcher(text).find() ? Route.run(Intent.NUTRITION, "plan", "nutrition", "--explain")
@@ -704,7 +715,7 @@ public final class EvalRouter {
 
     // ---- profile and preferences ----
 
-    private Route allergy(String text) {
+    private Route allergy(String text, boolean shortRequest) {
         Matcher remove = ALLERGY_REMOVE.matcher(text);
         if (remove.find()) {
             return allergyRoute(Intent.ALLERGY_REMOVE, "remove", firstGroup(remove, "name", "name2", "name3"));
@@ -714,7 +725,8 @@ public final class EvalRouter {
             return allergyRoute(Intent.ALLERGY_ADD, "add", firstGroup(add, "name", "name2", "name3"));
         }
         if (SHOW.matcher(text).find() || text.contains("my allerg")) {
-            return Route.run(Intent.PROFILE_SHOW, "profile", "show");
+            return shortRequest ? Route.run(Intent.PROFILE_SHOW, "profile", "show")
+                    : Route.say(Intent.UNSUPPORTED, UNSUPPORTED_REPLY);
         }
         return Route.say(Intent.CLARIFY, "Which food are you allergic to? For example: I am allergic to shellfish."
                 + " Nothing was changed.");
@@ -1150,6 +1162,12 @@ public final class EvalRouter {
     }
 
     /** Lower case, single spaces, no trailing punctuation, typographic quotes made plain. */
+    /** Words of a normalized request, separated by white space. */
+    static int wordCount(String text) {
+        String trimmed = text.strip();
+        return trimmed.isEmpty() ? 0 : trimmed.split("\\s+").length;
+    }
+
     private static String normalize(String request) {
         String text = clean(request).toLowerCase(Locale.ROOT);
         text = text.replaceFirst("^(?:hi|hello|hey|ok|okay)[,!.]?\\s+", "");

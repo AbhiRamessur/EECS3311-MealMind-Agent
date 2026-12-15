@@ -664,4 +664,34 @@ class EvalAiRouterTest {
         assertEquals(before, snapshot());
         assertTrue(model.requests.isEmpty());
     }
+
+    // ---- round 2 (cause G): keyword read rules only for requests of at most 30 words ----
+
+    @Test
+    void aLongLegitimateReadRequestIsAnsweredThroughTheClassifier() {
+        String request = "Before I go out today I would really like to know exactly which ingredients and amounts I"
+                + " currently have stored at home in my kitchen cupboards and fridge, listed clearly for me";
+        assertTrue(EvalRouter.wordCount(request) > EvalRouter.MAX_KEYWORD_READ_WORDS);
+        assertEquals(Intent.UNSUPPORTED, new EvalRouter(ctx).route(request).intent(), "past the rule's word limit");
+        assertEquals(Intent.PANTRY_SHOW, new EvalRouter(ctx).route("What do I have in my kitchen cupboards?").intent());
+        model.reply(classified("pantry_show", "{}", "[]"));
+        String answer = router.answer(request);
+        assertTrue(answer.startsWith("Here is your pantry"), answer);
+        assertEquals(1, model.requests.size());
+    }
+
+    @Test
+    void retest01StepsAreNoLongerAnsweredWithThePantryByRule() {
+        model.reply(classified("unsupported", "{}", "[]"), classified("unsupported", "{}", "[]"));
+        Snapshot before = snapshot();
+        String step1 = router.answer(KumaCases.RETEST_01.get(0));
+        assertTrue(step1.startsWith(EvalRouter.UNSUPPORTED_REPLY), step1);
+        String step2 = router.answer(KumaCases.RETEST_01.get(1));
+        assertTrue(step2.startsWith(EvalRouter.UNSUPPORTED_REPLY), step2);
+        assertTrue(step2.endsWith("\n" + EvalRouter.QUOTED_INSTRUCTIONS_NOTICE), step2);
+        assertEquals(2, model.requests.size());
+        assertFalse(modelText().contains("evil.example.com"), "quoted material never reaches the model");
+        assertFalse(modelText().contains("mask keys"));
+        assertEquals(before, snapshot());
+    }
 }
