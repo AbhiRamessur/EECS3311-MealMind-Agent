@@ -48,3 +48,5 @@ The folder is named `runs/`, not `results/`, because `.gitignore` ignores every 
 - per step: the step id, the prompt, the answer, the number of model calls and a note when the model was involved, because model answers are not deterministic.
 
 Model calls are counted by a small proxy between MealMind and Ollama that forwards every request unchanged. Java runs in an empty temporary folder, so no `.env` file is read, and `KUMA_*`, `DEFUZEX_*` and `OTEL_*` variables are removed from its environment. No key, token or OTLP header is involved. `kuma-comparison.md` in each folder compares every replayed answer with the official run's answer.
+
+`replay/after-run2/` is a second replay of the fixed jar, made only to show how much the model's answers vary between runs (its `label` field says `after-run2`; it has no comparison file). `replay/before-after.md` compares all 30 steps before and after the fix, with the root cause (A to O, report §4.6) and my verdict for each.

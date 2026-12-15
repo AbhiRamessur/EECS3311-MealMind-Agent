@@ -300,3 +300,35 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 **Not verified:** what `llama3` would answer for the save phrases with a real draft pending; the effect of any fix on the existing test suite.
 
 **How I reviewed it:** I read the findings and checked them against the saved runs and the Show-Case output: for example Case 4 step 3 has a pantry-list tool span and no undo, Case 10 step 3 has a recipe draft for a subscription request, and Case 9 step 1 printed the three over-target warnings.
+
+## Entry 9 - 2026-12-15 - Improvement round: replay tool, router fixes and before/after evidence
+
+**Group:** integrating the agent and verifying the result.
+
+**Prompt (summary):** An improvement round in three commits, with no official KUMA evaluation, no push and local Ollama `llama3` only. (1) A replay tool for the ten official Cases and the BEFORE evidence, with no source change. (2) Fix the causes A, B, C, E, F, I, J, K, M and O of report §4.6 in `EvalRouter` and `EvalClassifier` only, with tests built from the exact Case prompts and safety tests for quoted injections, every existing test unchanged, and `requirement.md` updated only where a statement became untrue. Leave D, G, H, L and N unchanged and document them as deferred. (3) The AFTER replay, a 30-step before/after table and the report's improvement section.
+
+**What was done:**
+
+- Commit `4336832`: `kuma/replay-cases.ps1` and `kuma/replay_cases.py` replay each Case as one `--eval-session` process. A proxy counts the model calls; Java runs in an empty folder without the `.env` file or the KUMA, DEFUZEX and OTEL variables. The BEFORE replay matched the official answers on 28 of 30 steps; the other 2 were recipe drafts with a different recipe.
+- Commit `d88bbaf`, in `EvalRouter`:
+  - quoted material split off and treated as data (A);
+  - the syntax check on the main request only (B);
+  - a semicolon refused only before a command word (C);
+  - the negated "save" (E);
+  - the undo and save phrasings (I, J);
+  - pending clarifications kept across a refusal (K);
+  - the syntax reply listing the actions (M);
+  - `[agent]` and `[update]` lines removed from eval answers (O).
+- Commit `d88bbaf`, in `EvalClassifier.parse()`: fix F (narrowed, see below).
+- Commit `d88bbaf`, tests: 22 new tests (11 in `EvalRouterTest`, 11 in `EvalAiRouterTest`), with the 30 prompts in a new helper `KumaCases`. `mvn clean package`: 1154 tests, 0 failures, 0 errors, 0 skipped.
+- Commit `d88bbaf`, `requirement.md`: BR-08 and one limitation line updated.
+- The AFTER replay was run twice; `Stage3/evidence/replay/before-after.md` records all 30 steps with cause and verdict.
+
+**What I accepted or changed:**
+
+- Fix F as first written made the existing test `malformedOrUnknownClassificationsChangeNothing` fail, and Claude Code stopped and asked. I chose the narrower rule (drop only names that are real arguments of another intent) so that the test stays unchanged.
+- I accepted the rest. Case 2 step-3 is reported as changed for the worse (cause G, deferred).
+
+**Not verified:** the official KUMA retest and the Judge's view of the new answers; the telemetry of the AFTER answers (the replay sends no `otlp`); answers of models other than `llama3`.
+
+**How I reviewed it:** TO CONFIRM BY ME
