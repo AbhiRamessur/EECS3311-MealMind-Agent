@@ -728,7 +728,7 @@ PENDING screenshot: Stage3/screenshots/case-10-report.png
 
 #### Optional: KUMA dashboard
 
-*Screenshot D1: The KUMA dashboard on defuzex.ai with the API key hidden (optional).*
+*Screenshot D2: The KUMA dashboard on defuzex.ai with the API key hidden.*
 
 PENDING screenshot: Stage3/screenshots/kuma-dashboard.png
 
