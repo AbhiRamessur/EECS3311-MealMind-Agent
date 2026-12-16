@@ -19,7 +19,21 @@ p.caption { font-size: 9pt; font-style: italic; text-align: center; margin-top: 
 """
 
 
-def inline(text):
+LONG_CODE = 24
+
+
+def breakable(code):
+    """Lets Word wrap a long identifier or path in a narrow table cell: a zero-width space after
+    '/' and '.' and before each inner capital letter, only in code longer than LONG_CODE."""
+    if len(code) <= LONG_CODE:
+        return code
+    return re.sub(r'(?<=[/.])|(?<=[a-z0-9])(?=[A-Z])', '\u200b', code)
+
+
+def inline(text, wrap=False):
+    # A link whose label is code ([`label`](target)): drop the backticks inside the label first, so
+    # the code split below does not leave the Markdown brackets as visible text.
+    text = re.sub(r'\[`([^`\]]+)`\]\(([^)\s]+)\)', lambda m: '[\x00' + m.group(1) + '\x00](' + m.group(2) + ')', text)
     parts = []
     pos = 0
     for m in re.finditer(r'(`+)(.+?)\1', text):
@@ -30,10 +44,11 @@ def inline(text):
     out = []
     for kind, value in parts:
         if kind == 'c':
-            out.append('<code>' + html.escape(value) + '</code>')
+            out.append('<code>' + html.escape(breakable(value) if wrap else value) + '</code>')
             continue
         v = html.escape(value, quote=False).replace('\\|', '|')
         v = re.sub(r'\[([^\]]+)\]\((https?://[^)\s]+)\)', r'<a href="\2">\1</a>', v)
+        v = re.sub('\x00([^\x00]*)\x00', lambda m: '<code>' + (breakable(m.group(1)) if wrap else m.group(1)) + '</code>', v)
         v = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', r'\1', v)
         v = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', v)
         v = re.sub(r'(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])', r'<i>\1</i>', v)
@@ -121,7 +136,7 @@ def convert(md_text, base_dir):
             body = [split_row(r) for r in rows[2:]] if len(rows) > 1 and re.match(r'^\|[\s:|-]+\|?$', rows[1].strip()) else [split_row(r) for r in rows[1:]]
             t = ['<table>', '<tr>' + ''.join(f'<th>{inline(c)}</th>' for c in header) + '</tr>']
             for r in body:
-                t.append('<tr>' + ''.join(f'<td>{inline(c)}</td>' for c in r) + '</tr>')
+                t.append('<tr>' + ''.join(f'<td>{inline(c, wrap=True)}</td>' for c in r) + '</tr>')
             t.append('</table>')
             out.append('\n'.join(t))
             continue
