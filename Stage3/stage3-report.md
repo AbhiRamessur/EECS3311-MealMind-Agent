@@ -11,7 +11,7 @@
 | **Repository** | https://github.com/AbhiRamessur/EECS3311-MealMind-Agent |
 | **Evaluated commit** | Code commit `3f3fbe6` for the ten original Cases, `d88bbaf` for retest 1, `48d0be1` for retest 2 and the final submission (details in Section 1.1) |
 | **Earlier reports** | `Stage1/Stage1_Design_Report.md`, `Stage2/stage2-report.md` |
-| **Running logs** | `Stage3/notes/collaboration-log.md` (Claude Code collaboration), `Stage3/evidence/` (redacted KUMA evidence) |
+| **Running logs** | `Stage3/notes/collaboration-log.md` (Claude Code collaboration), `Stage3/evidence/` (KUMA evidence, scanned for secrets; nothing needed redacting) |
 | **Report date** | 2026-12-15 |
 
 ### Status
@@ -575,7 +575,7 @@ The behavioral requirements are copied word for word from the "Behaviors to Test
 
 ### 4.3 Cases
 
-Raw run output stays in the KUMA folder's `results/` directory and is not committed. For each Case, the Case file and the Judge report are copied after redaction to `Stage3/evidence/runs/case-NN/`, together with the Case's submissions (see `Stage3/evidence/README.md`), and the links below point there.
+Raw run output stays in the KUMA folder's `results/` directory and is not committed. For each Case, the Case file, the Judge report and the step submissions were scanned for secrets (nothing needed redacting) and copied unchanged to `Stage3/evidence/runs/case-NN/` (NN = 01 to 10); the two retests are in `Stage3/evidence/runs/retest-01/` and `retest-02/`. The local preflight runs and the other files in `results/` were not copied. See `Stage3/evidence/README.md`. The links below point to these folders.
 
 | Analysis | Run ID | Inputs | Judge status | Evidence |
 |---|---|---|---|---|
@@ -620,7 +620,7 @@ Raw run output stays in the KUMA folder's `results/` directory and is not commit
 - Never show any key, the OTLP headers or tokens, the account avatar or e-mail address, or any `.env` content.
 - Crop or blur anything else that should not be published before the file is committed.
 - Check every screenshot before pushing.
-- The same rules apply to the redacted evidence copies in `Stage3/evidence/runs/` (see `Stage3/evidence/README.md`).
+- The same rules apply to the evidence copies in `Stage3/evidence/runs/`, which were scanned for secrets and copied unchanged because nothing needed redacting (see `Stage3/evidence/README.md`).
 
 File names and the redaction checklist are in `Stage3/screenshots/README.md`.
 

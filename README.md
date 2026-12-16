@@ -7,7 +7,7 @@ MealMind Intelligent Meal Planning and Kitchen Management System for EECS 3311 (
 ## Stages
 - **Stage 1 (Design)** - [`stage1/Stage1_Design_Report.md`](Stage1/Stage1_Design_Report.md)
 - **Stage 2 (Implementation)** - report [`Stage2/stage2-report.md`](Stage2/stage2-report.md) (also as [`.docx`](Stage2/stage2-report.docx) and [`.pdf`](Stage2/stage2-report.pdf)); UML diagrams drawn in UMLet (`.uxf` sources and exported PNGs) in [`Stage2/diagrams/`](Stage2/diagrams/); demo recording script [`Stage2/demo-script.md`](Stage2/demo-script.md); running change log [`Stage2/Stage2_Implementation_Report.md`](Stage2/Stage2_Implementation_Report.md); setup in [Stage 2: Setup and Configuration](#stage-2-setup-and-configuration)
-- **Stage 3 (Testing)** - report [`Stage3/stage3-report.md`](Stage3/stage3-report.md) (also as [`.docx`](Stage3/stage3-report.docx) and [`.pdf`](Stage3/stage3-report.pdf)); Case and retest reviews in [`Stage3/reviews/`](Stage3/reviews/); redacted KUMA evidence in [`Stage3/evidence/runs/`](Stage3/evidence/runs/) and local replays in [`Stage3/evidence/replay/`](Stage3/evidence/replay/); Claude Code collaboration log [`Stage3/notes/collaboration-log.md`](Stage3/notes/collaboration-log.md); setup in [Evaluate with KUMA (Stage 3)](#evaluate-with-kuma-stage-3)
+- **Stage 3 (Testing)** - report [`Stage3/stage3-report.md`](Stage3/stage3-report.md) (also as [`.docx`](Stage3/stage3-report.docx) and [`.pdf`](Stage3/stage3-report.pdf)); Case and retest reviews in [`Stage3/reviews/`](Stage3/reviews/); KUMA evidence (scanned for secrets, copied unchanged) in [`Stage3/evidence/runs/`](Stage3/evidence/runs/) and local replays in [`Stage3/evidence/replay/`](Stage3/evidence/replay/); Claude Code collaboration log [`Stage3/notes/collaboration-log.md`](Stage3/notes/collaboration-log.md); setup in [Evaluate with KUMA (Stage 3)](#evaluate-with-kuma-stage-3)
 
 ## Stage 1 Deliverables
 * **Use Case Specifications & Diagrams:** Complete documentation of core user interactions and system boundaries (`UC01` – `UC12`).
@@ -606,7 +606,7 @@ Runs are saved in `kuma\course-demo\results\` (git-ignored): `run_<id>-case.json
 
 - Report: [`Stage3/stage3-report.md`](Stage3/stage3-report.md), built to `Stage3/stage3-report.docx` and `.pdf` with `python tools/build-report.py Stage3/stage3-report.md`.
 - Reviews of the ten Cases and the two retests: [`Stage3/reviews/`](Stage3/reviews/).
-- Redacted copies of each official run (Case file, Judge report, one submission per Input): [`Stage3/evidence/runs/`](Stage3/evidence/runs/) (`case-01` to `case-10`, `retest-01`, `retest-02`); the layout and redaction rules are in [`Stage3/evidence/README.md`](Stage3/evidence/README.md).
+- Copies of each official run (Case file, Judge report, one submission per Input; scanned for secrets, nothing needed redacting, so copied unchanged): [`Stage3/evidence/runs/`](Stage3/evidence/runs/) (`case-01` to `case-10`, `retest-01`, `retest-02`); the layout and redaction rules are in [`Stage3/evidence/README.md`](Stage3/evidence/README.md).
 - Local replays before and after the fixes: [`Stage3/evidence/replay/`](Stage3/evidence/replay/).
 
 ### Redaction rule

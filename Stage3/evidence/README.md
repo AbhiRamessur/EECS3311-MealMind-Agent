@@ -1,6 +1,6 @@
 # Stage 3 evidence
 
-This folder holds the KUMA evidence that the Stage 3 report links to. Everything here is a **redacted copy**; the raw run output stays where the KUMA runner wrote it and is never committed.
+This folder holds the KUMA evidence that the Stage 3 report links to. Every file copied here was first scanned for secrets under the rules below; nothing needed redacting, so the copies in `runs/` are unchanged. The raw run output stays where the KUMA runner wrote it and is never committed.
 
 ## What the KUMA runner writes
 
