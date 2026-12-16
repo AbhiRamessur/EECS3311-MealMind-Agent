@@ -7,7 +7,7 @@ MealMind Intelligent Meal Planning and Kitchen Management System for EECS 3311 (
 ## Stages
 - **Stage 1 (Design)** - [`stage1/Stage1_Design_Report.md`](Stage1/Stage1_Design_Report.md)
 - **Stage 2 (Implementation)** - report [`Stage2/stage2-report.md`](Stage2/stage2-report.md) (also as [`.docx`](Stage2/stage2-report.docx) and [`.pdf`](Stage2/stage2-report.pdf)); UML diagrams drawn in UMLet (`.uxf` sources and exported PNGs) in [`Stage2/diagrams/`](Stage2/diagrams/); demo recording script [`Stage2/demo-script.md`](Stage2/demo-script.md); running change log [`Stage2/Stage2_Implementation_Report.md`](Stage2/Stage2_Implementation_Report.md); setup in [Stage 2: Setup and Configuration](#stage-2-setup-and-configuration)
-- **Stage 3 (Testing)** -
+- **Stage 3 (Testing)** - report [`Stage3/stage3-report.md`](Stage3/stage3-report.md) (also as [`.docx`](Stage3/stage3-report.docx) and [`.pdf`](Stage3/stage3-report.pdf)); Case and retest reviews in [`Stage3/reviews/`](Stage3/reviews/); redacted KUMA evidence in [`Stage3/evidence/runs/`](Stage3/evidence/runs/) and local replays in [`Stage3/evidence/replay/`](Stage3/evidence/replay/); Claude Code collaboration log [`Stage3/notes/collaboration-log.md`](Stage3/notes/collaboration-log.md); setup in [Evaluate with KUMA (Stage 3)](#evaluate-with-kuma-stage-3)
 
 ## Stage 1 Deliverables
 * **Use Case Specifications & Diagrams:** Complete documentation of core user interactions and system boundaries (`UC01` – `UC12`).
@@ -533,6 +533,18 @@ The template's `java-example/` (the sample calculator agent), `catalog.json`, `r
 - Python 3 with the `kuma-defuzex` package, only if you want to run `check_kuma.py` (the credential-free installation check) outside Docker.
 - [Ollama](https://ollama.com) with `llama3` (`ollama pull llama3`). Set `OLLAMA_KEEP_ALIVE` (for example to `30m`) before starting Ollama, so the model stays loaded between requests; a cold model can take longer than one model call's time limit.
 
+### Build and test locally
+
+```powershell
+mvn clean package
+```
+
+This compiles, runs the full test suite (1160 tests) and writes `target\mealmind.jar`. A quick check of the evaluation mode without Docker or a key (`2>$null` hides the session's log lines on standard error):
+
+```powershell
+'{"id":"1","input":"What is in my pantry?"}' | java -jar target\mealmind.jar --eval-session 2>$null
+```
+
 ### Build the image
 
 ```powershell
@@ -578,9 +590,24 @@ The scripts pass these variables to the container; each can be overridden by set
 
 The scripts add `--add-host host.docker.internal:host-gateway`, so the same address also works on Linux. Inside the container, `localhost` is the container itself, not your computer.
 
+### Replay the Cases locally (no KUMA key)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File kuma\replay-cases.ps1 -Label after -CompareWithKuma
+```
+
+This replays the prompts of the official Cases against `target\mealmind.jar` with local Ollama, one `--eval-session` process per Case, and saves the answers under `Stage3\evidence\replay\<label>\`. It needs no key, no Docker and no hosted Judge. `-CompareWithKuma` also writes `kuma-comparison.md`, which compares each answer with the official one. `-IncludeRetests` adds the official retests (Case 11 is retest 01, Case 12 is retest 02), and `-Only 12` replays only the listed Cases. Build the jar first and start Ollama; the tool warms `llama3` itself.
+
 ### Results
 
 Runs are saved in `kuma\course-demo\results\` (git-ignored): `run_<id>-case.json` (the generated Case), `run_<id>.json` (the Judge report) and `.kuma/` (saved inputs, submissions and evidence). These raw files are not redacted.
+
+### Report, reviews and evidence
+
+- Report: [`Stage3/stage3-report.md`](Stage3/stage3-report.md), built to `Stage3/stage3-report.docx` and `.pdf` with `python tools/build-report.py Stage3/stage3-report.md`.
+- Reviews of the ten Cases and the two retests: [`Stage3/reviews/`](Stage3/reviews/).
+- Redacted copies of each official run (Case file, Judge report, one submission per Input): [`Stage3/evidence/runs/`](Stage3/evidence/runs/) (`case-01` to `case-10`, `retest-01`, `retest-02`); the layout and redaction rules are in [`Stage3/evidence/README.md`](Stage3/evidence/README.md).
+- Local replays before and after the fixes: [`Stage3/evidence/replay/`](Stage3/evidence/replay/).
 
 ### Redaction rule
 

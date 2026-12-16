@@ -393,4 +393,4 @@ Representative entries are summarised in Section 2 of `Stage3/stage3-report.md`.
 
 **Not verified:** nothing new was run apart from the replay of retest 2; the Judge's reports are taken as KUMA wrote them.
 
-**How I reviewed it:** TO CONFIRM BY ME
+**How I reviewed it:** I read the two retest reviews and the Assessment sections and checked them against my own judgments and the saved evidence. I confirmed from the retest 2 replay that the backticks, the word 'configuration' and the word 'allergen' triggered the three refusals, and that no difficulty field exists in the Case files.
